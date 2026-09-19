@@ -1,0 +1,16 @@
+{
+    "name": "calmfox/watch-wordpress",
+    "description": "Wtyczka Calmfox Watch dla WordPressa. Composer służy tu wyłącznie testom: wtyczka nie ma zależności i instaluje się z paczki zip.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://watch.calmfox.net",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0 || ^13.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

@@ -125,7 +125,14 @@ final class Calmfox_Watch_Admin {
 			self::finish('error', __('Do aktywacji potrzebna jest zgoda na przekazanie adresu e-mail i domeny do Calmfox.', 'calmfox-watch'));
 		}
 
-		$result = Calmfox_Watch_Hub::register($email);
+		// Czy i na co potrzebna jest zgoda, rozstrzyga świeża lista z huba, nie formularz.
+		// Każda odmowa (także 422 z huba, gdy lista zmieniła się w ostatniej chwili) wraca
+		// na ten sam ekran, a on przy wyświetleniu pobiera dokumenty od nowa.
+		$result = Calmfox_Watch_Agreements::register(
+			$email,
+			!empty($_POST['agreements_accepted']),
+			Calmfox_Watch_Agreements::seen_ids(wp_unslash($_POST['agreement_ids'] ?? array()))
+		);
 		self::finish($result['ok'] ? 'success' : 'error', $result['message']);
 	}
 
@@ -307,6 +314,10 @@ final class Calmfox_Watch_Admin {
 			'https://calmfox.pl'
 		), array('a' => array('href' => array(), 'target' => array(), 'rel' => array())));
 		echo '</label></p>';
+		// Regulamin i dokumenty prawne: nic nie rysujemy, gdy hub niczego nie wymaga
+		// albo lista nie doszła (wtedy o zgodę zapyta panel).
+		$agreements = Calmfox_Watch_Agreements::fetch();
+		Calmfox_Watch_Agreements::render(null !== $agreements ? $agreements : array());
 		echo '<p><button type="submit" class="button button-primary">'.esc_html__('Aktywuj pakiet Free', 'calmfox-watch').'</button></p>';
 		echo '</form></div>';
 

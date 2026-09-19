@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,11 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.10.0 =
+* Zakładanie konta Free z wtyczki pyta o akceptację regulaminu i dokumentów prawnych, gdy panel je opublikuje: w formularzu pojawiają się tytuły z wersją, treść każdego dokumentu do rozwinięcia i jedno pole „Akceptuję powyższe dokumenty". Bez zaznaczenia konto nie powstaje, a zgoda zapisuje się w panelu razem z kontem. Dopóki żaden dokument nie obowiązuje, formularz wygląda jak dotąd.
+* Dokumenty są zawsze pobierane świeżo z panelu, wtyczka ich nie przechowuje. Gdy lista zmieni się w trakcie wypełniania formularza, ekran wraca z aktualną listą, żeby zgoda dotyczyła treści, którą naprawdę widać.
+* Kłopot z pobraniem dokumentów nie zatrzymuje aktywacji: konto powstaje, a o akceptację zapyta panel przy pierwszym wejściu. Łączenie przez watch.calmfox.net i tokenem działa bez zmian.
 
 = 1.8.1 =
 * Parowanie kluczem z panelu działa znowu na stronach zakładanych od sierpnia. Klucz instalacji urósł po stronie huba z 16 do 32 znaków (128 bitów zamiast 64), a wtyczka wpuszczała nadal wyłącznie krótszy: świeżo dodana strona odbijała się od komunikatu „Token z panelu ma zły format", choć klucz z panelu był poprawny. Teraz wtyczka przyjmuje obie długości, dokładnie tak jak przyjmuje je hub, więc strony sprzed zmiany parują się dalej swoim krótszym kluczem.

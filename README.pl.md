@@ -66,7 +66,9 @@ parowaniem i rozłączeniem. Reszta to odpowiedzi na pytania monitoringu.
    - **Połącz przez watch.calmfox.net**: jeden przycisk. Logujesz się (albo
      rejestrujesz) w panelu, wybierasz organizację i wracasz do kokpitu ze sparowaną
      wtyczką. Strona nie musi wcześniej istnieć w panelu.
-   - **Pakiet Free**: podajesz adres e-mail, konto powstaje od razu.
+   - **Pakiet Free**: podajesz adres e-mail, konto powstaje od razu. Gdy panel ma
+     opublikowany regulamin albo inne dokumenty, formularz pokazuje je do przeczytania
+     i prosi o jedną akceptację; treść zawsze pochodzi świeżo z panelu.
    - **Token instalacji**: wklejasz token z ekranu Integracje w panelu. To droga
      awaryjna, gdy przekierowanie nie wchodzi w grę.
 
@@ -142,6 +144,16 @@ jest. Żadnych treści, użytkowników ani haseł.
   pokazuje tylko rozmiar instalacji, bez zgadywania.
 - Historia aktualizacji zaczyna się od instalacji wtyczki. Wcześniejszych zmian nie
   da się odtworzyć.
+
+## Testy
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+Testy nie potrzebują instalacji WordPressa ani bazy: `tests/bootstrap.php` podstawia
+funkcje rdzenia, a żądania do panelu idą do atrapy, która zapisuje, co wtyczka wysłała.
 
 ## Licencja
 
