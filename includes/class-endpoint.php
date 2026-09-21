@@ -84,6 +84,8 @@ final class Calmfox_Watch_Endpoint {
 				'signals' => Calmfox_Watch_Checks::security_signals(),
 				// Szczegóły do checków koszyka i formularzy: co, gdzie i od kiedy.
 				'front'   => Calmfox_Watch_Front::payload_block(),
+				// Procesy włączone przez klienta — z nich hub zakłada elementy obserwowane.
+				'processes' => Calmfox_Watch_Modules::processes(),
 			);
 			set_transient($transient, $payload, MINUTE_IN_SECONDS);
 		}

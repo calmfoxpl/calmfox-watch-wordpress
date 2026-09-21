@@ -43,17 +43,31 @@ final class Calmfox_Watch_Activity {
 	public static $clock = null;
 
 	public static function boot(): void {
-		if (!Calmfox_Watch_Settings::get('connected')) {
-			return; // bez połączenia nikt tych liczb nie czyta, szkoda zapisów przy każdym koszyku
+		// Liczniki chodzą tylko dla WŁĄCZONYCH modułów: bez nich nikt tych liczb nie czyta,
+		// a każdy zapis to zapytanie do bazy przy każdym dodaniu do koszyka.
+		$modules = Calmfox_Watch_Modules::enabled();
+		if (array() === $modules) {
+			return;
 		}
 
+		if (in_array('cart', $modules, true)) {
+			self::boot_shop();
+		}
+		if (in_array('forms', $modules, true)) {
+			self::boot_forms();
+		}
+	}
+
+	private static function boot_shop(): void {
 		// WooCommerce: koszyk klasyczny i blokowy (Store API) wołają tę samą akcję.
 		add_action('woocommerce_add_to_cart', array(__CLASS__, 'on_cart'));
 		add_action('woocommerce_checkout_order_processed', array(__CLASS__, 'on_order'));
 		add_action('woocommerce_store_api_checkout_order_processed', array(__CLASS__, 'on_order'));
 		add_action('woocommerce_order_status_failed', array(__CLASS__, 'on_order_failed'));
 		add_action('woocommerce_after_checkout_validation', array(__CLASS__, 'on_checkout_validation'), 99, 2);
+	}
 
+	private static function boot_forms(): void {
 		// Formularze: każdy system ma własną akcję „zgłoszenie przyjęte".
 		add_action('wpcf7_mail_sent', array(__CLASS__, 'on_form'));
 		add_action('wpcf7_mail_failed', array(__CLASS__, 'on_form_failed'));
@@ -131,105 +145,83 @@ final class Calmfox_Watch_Activity {
 	// ── Ocena ────────────────────────────────────────────────────────────
 
 	/**
-	 * Checki do sekcji health. Pusta lista, gdy nie ma czego pilnować: brak
-	 * WooCommerce to brak checku sklepu, a nie „sklep ok”.
+	 * Powody, dla których koszyk wygląda na zepsuty. Pusta lista znaczy „nic nie widać”,
+	 * a nie „wszystko sprawdzone”: przy krótkiej historii nie ma z czym porównywać
+	 * i wtedy milczymy zamiast meldować spokój.
 	 *
-	 * @return array<int, array<string, mixed>>
+	 * @return array<int, array{detail: string, fix: string}>
 	 */
-	public static function checks(): array {
-		if (!Calmfox_Watch_Settings::get('connected')) {
-			return array();
-		}
-		$checks = array();
-		if (self::has_shop()) {
-			$shop = self::shop_check();
-			if (null !== $shop) {
-				$checks[] = $shop;
-			}
-		}
-		$forms = self::form_check();
-		if (null !== $forms) {
-			$checks[] = $forms;
-		}
-
-		return $checks;
-	}
-
-	/** @return array<string, mixed>|null null = za krótka historia, nie ma z czym porównywać */
-	public static function shop_check(): ?array {
+	public static function shop_reasons(): array {
 		if (!self::has_baseline()) {
-			return null;
+			return array();
 		}
 		$cart     = self::observed('cart');
 		$orders   = self::observed('order');
 		$failed   = self::observed('order_failed');
 		$usualCart   = self::expected('cart');
 		$usualOrders = self::expected('order');
-
-		$check = array('id' => 'shop_activity', 'label' => __('Ruch w koszyku i zamówieniach', 'calmfox-watch'));
+		$reasons  = array();
 
 		if ($usualCart >= self::MIN_EXPECTED_CART && 0 === $cart) {
-			return $check + array(
-				'status' => 'warn',
+			$reasons[] = array(
 				/* translators: 1: okno w godzinach, 2: zwykła liczba dodań */
-				'detail' => sprintf(__('Od %1$d godzin nikt nie dodał produktu do koszyka, a zwykle o tej porze jest ich około %2$d. Tak wygląda koszyk wyłączony przez błąd skryptu albo wtyczki.', 'calmfox-watch'), self::WINDOW_HOURS, (int) round($usualCart)),
+				'detail' => sprintf(__('Od %1$d godzin nikt nie dodał produktu do koszyka, a zwykle o tej porze jest ich około %2$d.', 'calmfox-watch'), self::WINDOW_HOURS, (int) round($usualCart)),
 				'fix'    => __('Dodaj produkt do koszyka w oknie prywatnym. Jeśli nie działa, cofnij ostatnią zmianę na stronie produktu lub koszyka.', 'calmfox-watch'),
 			);
 		}
 		if ($usualOrders >= self::MIN_EXPECTED_ORDERS && 0 === $orders && $cart >= 3) {
-			return $check + array(
-				'status' => 'warn',
+			$reasons[] = array(
 				/* translators: 1: okno w godzinach, 2: dodania do koszyka, 3: zwykła liczba zamówień */
 				'detail' => sprintf(__('W ciągu %1$d godzin klienci dodali do koszyka %2$d razy i nie złożyli żadnego zamówienia, a zwykle o tej porze zamówień jest około %3$d.', 'calmfox-watch'), self::WINDOW_HOURS, $cart, (int) round($usualOrders)),
 				'fix'    => __('Przejdź zamówienie do kroku płatności w oknie prywatnym i sprawdź, czy formularz zamówienia się wysyła.', 'calmfox-watch'),
 			);
 		}
 		if ($failed >= self::MIN_FAILED_ORDERS && $failed > $orders) {
-			return $check + array(
-				'status' => 'warn',
+			$reasons[] = array(
 				/* translators: 1: nieudane, 2: okno w godzinach, 3: udane */
 				'detail' => sprintf(__('%1$d nieudanych płatności w ciągu %2$d godzin, udanych zamówień: %3$d.', 'calmfox-watch'), $failed, self::WINDOW_HOURS, $orders),
 				'fix'    => __('Sprawdź w panelu bramki płatności, czy przyjmuje transakcje, i czy klucze w WooCommerce są aktualne.', 'calmfox-watch'),
 			);
 		}
 
-		return $check + array(
-			'status' => 'ok',
-			/* translators: 1: okno w godzinach, 2: dodania, 3: zamówienia */
-			'detail' => sprintf(__('Ostatnie %1$d godziny: %2$d dodań do koszyka, %3$d zamówień.', 'calmfox-watch'), self::WINDOW_HOURS, $cart, $orders),
-		);
+		return $reasons;
 	}
 
-	/** @return array<string, mixed>|null */
-	public static function form_check(): ?array {
-		$state = self::state();
-		$now   = self::now();
-		$mail  = $state['mail'];
-		$check = array('id' => 'form_delivery', 'label' => __('Formularze i wysyłka poczty', 'calmfox-watch'));
+	/** Zdanie o zwykłym ruchu do opisu działającego koszyka. */
+	public static function shop_summary(): string {
+		/* translators: 1: okno w godzinach, 2: dodania, 3: zamówienia */
+		return sprintf(__('Ostatnie %1$d godziny: %2$d dodań do koszyka, %3$d zamówień.', 'calmfox-watch'),
+			self::WINDOW_HOURS, self::observed('cart'), self::observed('order'));
+	}
+
+	/**
+	 * Powody, dla których formularze wyglądają na zepsute: poczta, która nie wychodzi,
+	 * odrzucone wysyłki i cisza wobec zwykłego poziomu zgłoszeń.
+	 *
+	 * @return array<int, array{detail: string, fix: string}>
+	 */
+	public static function form_reasons(): array {
+		$state   = self::state();
+		$now     = self::now();
+		$mail    = $state['mail'];
+		$reasons = array();
 
 		$failAt = (int) ($mail['fail_at'] ?? 0);
 		if ($failAt > (int) ($mail['ok_at'] ?? 0) && $failAt >= $now - DAY_IN_SECONDS) {
-			$reason = (string) ($mail['fail_msg'] ?? '');
-
-			return $check + array(
-				'status' => 'warn',
+			$reason    = (string) ($mail['fail_msg'] ?? '');
+			$reasons[] = array(
 				'detail' => '' !== $reason
 					/* translators: %s: komunikat serwera poczty */
-					? sprintf(__('Ostatnia wiadomość wysyłana przez tę stronę nie wyszła: %s. Formularze mogą przyjmować zgłoszenia, których nikt nie dostanie.', 'calmfox-watch'), mb_substr($reason, 0, 140))
-					: __('Ostatnia wiadomość wysyłana przez tę stronę nie wyszła. Formularze mogą przyjmować zgłoszenia, których nikt nie dostanie.', 'calmfox-watch'),
+					? sprintf(__('Ostatnia wiadomość wysyłana przez tę stronę nie wyszła: %s. Formularz może przyjmować zgłoszenia, których nikt nie dostanie.', 'calmfox-watch'), mb_substr($reason, 0, 140))
+					: __('Ostatnia wiadomość wysyłana przez tę stronę nie wyszła. Formularz może przyjmować zgłoszenia, których nikt nie dostanie.', 'calmfox-watch'),
 				'fix'    => __('Sprawdź ustawienia wysyłki poczty (wtyczka SMTP, login i hasło skrzynki) i wyślij formularz testowo.', 'calmfox-watch'),
 			);
 		}
 
-		if (!self::has_forms()) {
-			return null;
-		}
-
-		$sent   = self::sum('form', DAY_IN_SECONDS / HOUR_IN_SECONDS);
-		$failed = self::sum('form_failed', DAY_IN_SECONDS / HOUR_IN_SECONDS);
+		$sent   = self::sum('form', (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS));
+		$failed = self::sum('form_failed', (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS));
 		if ($failed > 0 && 0 === $sent) {
-			return $check + array(
-				'status' => 'warn',
+			$reasons[] = array(
 				/* translators: %d: liczba */
 				'detail' => sprintf(__('Formularz nie wysłał wiadomości %d razy w ciągu doby i żadna nie wyszła.', 'calmfox-watch'), $failed),
 				'fix'    => __('Sprawdź ustawienia poczty w formularzu (adres nadawcy, odbiorca) i wtyczce SMTP.', 'calmfox-watch'),
@@ -239,8 +231,7 @@ final class Calmfox_Watch_Activity {
 		if (self::has_baseline()) {
 			$usual = self::usual_daily('form');
 			if ($usual >= self::MIN_EXPECTED_FORMS && 0 === $sent) {
-				return $check + array(
-					'status' => 'warn',
+				$reasons[] = array(
 					/* translators: %d: zwykła liczba zgłoszeń */
 					'detail' => sprintf(__('Od doby nikt nie wysłał formularza, a zwykle przychodzi około %d zgłoszeń dziennie.', 'calmfox-watch'), (int) round($usual)),
 					'fix'    => __('Wyślij formularz testowo w oknie prywatnym i sprawdź, czy pojawia się potwierdzenie.', 'calmfox-watch'),
@@ -248,11 +239,14 @@ final class Calmfox_Watch_Activity {
 			}
 		}
 
-		return $check + array(
-			'status' => 'ok',
-			/* translators: %d: liczba */
-			'detail' => sprintf(__('Ostatnia doba: %d wysłanych formularzy.', 'calmfox-watch'), $sent),
-		);
+		return $reasons;
+	}
+
+	/** Zdanie o zwykłym ruchu do opisu działających formularzy. */
+	public static function form_summary(): string {
+		/* translators: %d: liczba */
+		return sprintf(__('Ostatnia doba: %d wysłanych formularzy.', 'calmfox-watch'),
+			self::sum('form', (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS)));
 	}
 
 	/**

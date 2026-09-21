@@ -32,23 +32,22 @@ final class ActivityTest extends TestCase {
 	public function test_no_verdict_before_baseline(): void {
 		$this->history(2, 'cart', 5);
 
-		self::assertNull(Calmfox_Watch_Activity::shop_check(), 'dwa dni historii to za mało, żeby mówić o zwykłym poziomie');
+		self::assertSame(array(), Calmfox_Watch_Activity::shop_reasons(), 'dwa dni historii to za mało, żeby mówić o zwykłym poziomie');
 	}
 
 	public function test_silent_cart_at_busy_hour_warns(): void {
 		$this->history(7, 'cart', 4); // 4 na godzinę → ok. 10 w oknie po skalowaniu
 
-		$check = Calmfox_Watch_Activity::shop_check();
+		$reasons = Calmfox_Watch_Activity::shop_reasons();
 
-		self::assertSame('shop_activity', $check['id']);
-		self::assertSame('warn', $check['status']);
-		self::assertStringContainsString('nikt nie dodał produktu do koszyka', $check['detail']);
+		self::assertCount(1, $reasons);
+		self::assertStringContainsString('nikt nie dodał produktu do koszyka', $reasons[0]['detail']);
 	}
 
 	public function test_quiet_shop_stays_ok(): void {
 		$this->history(7, 'cart', 1); // za mały ruch, żeby brak czegoś znaczył
 
-		self::assertSame('ok', Calmfox_Watch_Activity::shop_check()['status']);
+		self::assertSame(array(), Calmfox_Watch_Activity::shop_reasons());
 	}
 
 	public function test_carts_without_orders_warn(): void {
@@ -58,10 +57,9 @@ final class ActivityTest extends TestCase {
 			Calmfox_Watch_Activity::bump('cart');
 		}
 
-		$check = Calmfox_Watch_Activity::shop_check();
+		$reasons = Calmfox_Watch_Activity::shop_reasons();
 
-		self::assertSame('warn', $check['status']);
-		self::assertStringContainsString('nie złożyli żadnego zamówienia', $check['detail']);
+		self::assertStringContainsString('nie złożyli żadnego zamówienia', $reasons[0]['detail']);
 	}
 
 	public function test_normal_traffic_is_ok_with_numbers(): void {
@@ -69,10 +67,8 @@ final class ActivityTest extends TestCase {
 		Calmfox_Watch_Activity::bump('cart');
 		Calmfox_Watch_Activity::bump('order');
 
-		$check = Calmfox_Watch_Activity::shop_check();
-
-		self::assertSame('ok', $check['status']);
-		self::assertStringContainsString('1 dodań do koszyka, 1 zamówień', $check['detail']);
+		self::assertSame(array(), Calmfox_Watch_Activity::shop_reasons());
+		self::assertStringContainsString('1 dodań do koszyka, 1 zamówień', Calmfox_Watch_Activity::shop_summary());
 	}
 
 	public function test_failed_payments_warn(): void {
@@ -81,20 +77,19 @@ final class ActivityTest extends TestCase {
 			Calmfox_Watch_Activity::bump('order_failed');
 		}
 
-		self::assertStringContainsString('nieudanych płatności', Calmfox_Watch_Activity::shop_check()['detail']);
+		self::assertStringContainsString('nieudanych płatności', Calmfox_Watch_Activity::shop_reasons()[0]['detail']);
 	}
 
 	public function test_mail_failure_warns_until_next_success_without_leaking_addresses(): void {
 		Calmfox_Watch_Activity::on_mail_failed(new WP_Error('wp_mail_failed', 'SMTP Error: The following recipients failed: jan.kowalski@example.pl'));
 
-		$check = Calmfox_Watch_Activity::form_check();
-		self::assertSame('warn', $check['status']);
-		self::assertStringNotContainsString('jan.kowalski', $check['detail']);
-		self::assertStringContainsString('[adres]', $check['detail']);
+		$reasons = Calmfox_Watch_Activity::form_reasons();
+		self::assertStringNotContainsString('jan.kowalski', $reasons[0]['detail']);
+		self::assertStringContainsString('[adres]', $reasons[0]['detail']);
 
 		$this->now += 60;
 		Calmfox_Watch_Activity::on_mail_succeeded();
-		self::assertNull(Calmfox_Watch_Activity::form_check(), 'bez wtyczki formularzy i bez awarii poczty nie ma czego meldować');
+		self::assertSame(array(), Calmfox_Watch_Activity::form_reasons(), 'udana wysyłka kasuje powód');
 	}
 
 	public function test_old_hours_are_pruned(): void {
@@ -106,11 +101,7 @@ final class ActivityTest extends TestCase {
 		self::assertLessThanOrEqual(Calmfox_Watch_Activity::KEEP_HOURS, count($hours));
 	}
 
-	public function test_nothing_is_reported_when_disconnected(): void {
-		Calmfox_Watch_Settings::update(array('connected' => false));
 
-		self::assertSame(array(), Calmfox_Watch_Activity::checks());
-	}
 
 	/** Równy ruch przez N dni wstecz, godzina po godzinie, bez bieżącego okna. */
 	private function history(int $days, string $metric, int $perHour): void {

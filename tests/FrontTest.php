@@ -17,7 +17,12 @@ final class FrontTest extends TestCase {
 
 	protected function setUp(): void {
 		Calmfox_Watch_Test_State::reset();
-		Calmfox_Watch_Settings::update(array('connected' => true, 'secret' => str_repeat('b', 32)));
+		Calmfox_Watch_Settings::update(array(
+			'connected' => true,
+			'secret'    => str_repeat('b', 32),
+			'plan'      => 'start',
+			'modules'   => array('cart' => true, 'forms' => true),
+		));
 		$this->now = self::NOW;
 		Calmfox_Watch_Activity::$clock = function (): int {
 			return $this->now;
@@ -59,37 +64,37 @@ final class FrontTest extends TestCase {
 			$this->report(array('e' => array(array('k' => 'js', 'm' => "TypeError: Cannot read properties of undefined (reading 'add')", 's' => 'cdn.piksel.example/tag.js:12'))));
 		}
 
-		$check = Calmfox_Watch_Front::check();
+		$reason = Calmfox_Watch_Front::errors_reason(array('cart', 'checkout', 'product'));
 
-		self::assertSame('front_errors', $check['id']);
-		self::assertSame('warn', $check['status']);
-		self::assertStringContainsString('Koszyk: TypeError', $check['detail']);
-		self::assertStringContainsString('3×', $check['detail']);
-		self::assertStringContainsString('Nowy skrypt na tej stronie', $check['detail']);
-		self::assertStringContainsString('cdn.piksel.example/tag.js', $check['detail']);
-		self::assertLessThanOrEqual(300, mb_strlen($check['detail']), 'hub przycina opis do 300 znaków');
+		self::assertStringContainsString('Koszyk: TypeError', $reason['detail']);
+		self::assertStringContainsString('3×', $reason['detail']);
+		self::assertStringContainsString('Nowy skrypt na tej stronie', $reason['detail']);
+		self::assertStringContainsString('cdn.piksel.example/tag.js', $reason['detail']);
+		self::assertLessThanOrEqual(300, mb_strlen($reason['detail']), 'hub przycina opis do 300 znaków');
 		self::assertCount(1, Calmfox_Watch_Front::state()['errors'], 'ten sam błąd to jeden wpis z licznikiem');
 	}
 
-	public function test_single_error_or_other_page_does_not_warn(): void {
+	public function test_single_error_or_page_outside_module_does_not_warn(): void {
 		$this->report(array('e' => array(array('k' => 'js', 'm' => 'boom', 's' => 'a.js:1'))));
 		for ($i = 0; $i < 5; ++$i) {
-			$this->report(array('p' => 'other', 'e' => array(array('k' => 'js', 'm' => 'blog', 's' => 'b.js:1'))));
+			$this->report(array('p' => 'form', 'e' => array(array('k' => 'js', 'm' => 'formularz', 's' => 'b.js:1'))));
 		}
 
-		self::assertSame('ok', Calmfox_Watch_Front::check()['status']);
+		self::assertNull(Calmfox_Watch_Front::errors_reason(array('cart', 'checkout', 'product')),
+			'jeden błąd to za mało, a błędy formularza należą do innego modułu');
+		self::assertNotNull(Calmfox_Watch_Front::errors_reason(array('form')));
 	}
 
 	public function test_error_clears_after_two_quiet_hours(): void {
 		for ($i = 0; $i < 3; ++$i) {
 			$this->report(array('p' => 'checkout', 'e' => array(array('k' => 'request', 'm' => 'HTTP 500 POST', 's' => '/?wc-ajax=checkout'))));
 		}
-		self::assertSame('warn', Calmfox_Watch_Front::check()['status']);
-		self::assertStringContainsString('nieudane żądanie HTTP 500 POST', Calmfox_Watch_Front::check()['detail']);
+		self::assertStringContainsString('nieudane żądanie HTTP 500 POST',
+			Calmfox_Watch_Front::errors_reason(array('cart', 'checkout', 'product'))['detail']);
 
 		$this->now += 2 * HOUR_IN_SECONDS;
 
-		self::assertSame('ok', Calmfox_Watch_Front::check()['status']);
+		self::assertNull(Calmfox_Watch_Front::errors_reason(array('cart', 'checkout', 'product')));
 	}
 
 	public function test_first_inventory_is_baseline_not_new(): void {
@@ -111,11 +116,13 @@ final class FrontTest extends TestCase {
 		self::assertSame(array('cdn.ok.example/x.js'), array_keys(Calmfox_Watch_Front::state()['scripts']['cart']));
 	}
 
-	public function test_disabled_watch_reports_nothing(): void {
-		Calmfox_Watch_Settings::update(array('front_watch' => false));
+	public function test_disabled_modules_report_nothing(): void {
+		Calmfox_Watch_Settings::update(array('modules' => array()));
 
-		self::assertNull(Calmfox_Watch_Front::check());
+		self::assertFalse(Calmfox_Watch_Front::enabled());
 		self::assertFalse(Calmfox_Watch_Front::payload_block()['watch']);
+		self::assertSame(array(), Calmfox_Watch_Modules::checks());
+		self::assertSame(array(), Calmfox_Watch_Modules::processes());
 	}
 
 	public function test_payload_block_shape(): void {

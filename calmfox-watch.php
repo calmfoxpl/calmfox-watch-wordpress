@@ -22,6 +22,7 @@ define('CALMFOX_WATCH_DIR', plugin_dir_path(__FILE__));
 require_once CALMFOX_WATCH_DIR.'includes/class-settings.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-checks.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-activity.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-modules.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-front.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-security.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-history.php';

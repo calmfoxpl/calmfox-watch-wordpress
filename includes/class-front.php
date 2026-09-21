@@ -44,10 +44,9 @@ final class Calmfox_Watch_Front {
 		}
 	}
 
-	/** Strażnik działa na połączonej stronie, dopóki klient go nie wyłączy. */
+	/** Strażnik frontu pracuje wyłącznie dla włączonych modułów ochrony. */
 	public static function enabled(): bool {
-		return (bool) Calmfox_Watch_Settings::get('connected')
-			&& false !== Calmfox_Watch_Settings::get('front_watch')
+		return array() !== Calmfox_Watch_Modules::enabled()
 			&& (bool) apply_filters('calmfox_watch_front_watch', true);
 	}
 
@@ -75,6 +74,10 @@ final class Calmfox_Watch_Front {
 			'url'   => rest_url('calmfox/v1/front'),
 			'token' => self::token(),
 			'page'  => self::page_type(),
+			// Strony spoza włączonych modułów nie zgłaszają nic: skrypt zbiera błąd,
+			// rozpoznaje rodzaj strony i milczy. Inaczej moduł koszyka przynosiłby
+			// zgłoszenia z bloga, których nikt nie ogląda.
+			'pages' => Calmfox_Watch_Modules::watched_pages(),
 		);
 		wp_print_inline_script_tag('window.calmfoxWatchFront='.wp_json_encode($config).";\n".$source, array('id' => 'calmfox-watch-front'));
 	}
@@ -219,22 +222,21 @@ final class Calmfox_Watch_Front {
 
 	// ── Ocena ────────────────────────────────────────────────────────────
 
-	/** @return array<string, mixed>|null null = strażnik wyłączony, nie meldujemy „ok" o czymś, czego nie mierzymy */
-	public static function check(): ?array {
-		if (!self::enabled()) {
+	/**
+	 * Powód „w przeglądarkach odwiedzających sypie się skrypt" dla stron jednego modułu,
+	 * albo null, gdy nic się nie sypie. Opis ma po stronie huba limit 300 znaków, więc
+	 * długi komunikat błędu przycinamy: zdanie o nowym skrypcie jest w nim cenniejsze.
+	 *
+	 * @param array<int, string> $pages
+	 *
+	 * @return array{detail: string, fix: string}|null
+	 */
+	public static function errors_reason(array $pages): ?array {
+		$worst = self::worst_active_error($pages);
+		if (null === $worst) {
 			return null;
 		}
-		$check = array('id' => 'front_errors', 'label' => __('Błędy skryptów w koszyku i formularzach', 'calmfox-watch'));
-		$worst = self::worst_active_error();
-		if (null === $worst) {
-			return $check + array(
-				'status' => 'ok',
-				'detail' => __('Przeglądarki odwiedzających nie zgłaszają błędów na stronach produktu, koszyka, zamówienia ani formularzy.', 'calmfox-watch'),
-			);
-		}
 
-		// Opis ma limit 300 znaków, a zdanie o nowym skrypcie jest w nim najcenniejsze:
-		// długi komunikat błędu przycinamy, żeby się zmieściło.
 		$detail = sprintf('%s: %s%s, %d× w ostatnich 2 godzinach.',
 			self::page_label($worst['page']), mb_substr(self::describe($worst), 0, 90), '' !== $worst['source'] ? ' ('.$worst['source'].')' : '', $worst['recent']);
 		$new = self::new_scripts($worst['page']);
@@ -243,24 +245,25 @@ final class Calmfox_Watch_Front {
 			$detail .= ' '.sprintf(__('Nowy skrypt na tej stronie od %1$s: %2$s.', 'calmfox-watch'), wp_date('j.m', $new[0]['firstAt']), $new[0]['src']);
 		}
 
-		return $check + array(
-			'status' => 'warn',
+		return array(
 			'detail' => $detail,
 			'fix'    => __('Otwórz tę stronę w oknie prywatnym. Jeśli błąd zaczął się po dodaniu skryptu lub wtyczki, wyłącz ją i sprawdź ponownie.', 'calmfox-watch'),
 		);
 	}
 
 	/**
-	 * Najczęstszy błąd na stronach sklepu i formularzy z bieżącej i poprzedniej godziny.
+	 * Najczęstszy błąd z bieżącej i poprzedniej godziny na wskazanych stronach.
+	 *
+	 * @param array<int, string> $pages
 	 *
 	 * @return array<string, mixed>|null
 	 */
-	public static function worst_active_error(): ?array {
+	public static function worst_active_error(array $pages): ?array {
 		$now   = Calmfox_Watch_Activity::now();
 		$hour  = $now - ($now % HOUR_IN_SECONDS);
 		$worst = null;
 		foreach (self::state()['errors'] as $entry) {
-			if (!in_array($entry['page'], self::KEY_PAGES, true)) {
+			if (!in_array($entry['page'], $pages, true)) {
 				continue;
 			}
 			$recent = (int) ($entry['hits'][$hour] ?? 0) + (int) ($entry['hits'][$hour - HOUR_IN_SECONDS] ?? 0);

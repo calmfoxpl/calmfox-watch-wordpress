@@ -232,6 +232,10 @@ function wp_strip_all_tags(string $text): string {
 	return trim(strip_tags($text));
 }
 
+function _n(string $single, string $plural, int $number, string $domain = 'default'): string {
+	return 1 === $number ? $single : $plural;
+}
+
 function wp_date(string $format, int $timestamp): string {
 	return gmdate($format, $timestamp);
 }
@@ -272,6 +276,20 @@ final class Calmfox_Watch_Test_Request {
 	}
 }
 
+/**
+ * Sklep i formularze: testy uruchamiają się bez WordPressa, więc obecność WooCommerce
+ * i Contact Form 7 udajemy atrapami. Moduły sprawdzają je przez class_exists/defined,
+ * czyli dokładnie tak, jak na żywej stronie.
+ */
+class WooCommerce {
+}
+
+define('WPCF7_VERSION', '6.0.1');
+
+function wc_get_cart_url(): string {
+	return 'https://sklep.example/koszyk/';
+}
+
 function calmfox_watch_api_url(): string {
 	return 'https://hub.example';
 }
@@ -280,4 +298,5 @@ require_once __DIR__.'/../includes/class-settings.php';
 require_once __DIR__.'/../includes/class-hub.php';
 require_once __DIR__.'/../includes/class-agreements.php';
 require_once __DIR__.'/../includes/class-activity.php';
+require_once __DIR__.'/../includes/class-modules.php';
 require_once __DIR__.'/../includes/class-front.php';

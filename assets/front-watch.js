@@ -70,11 +70,22 @@
 		timer = setTimeout(flush, 3000);
 	}
 
+	/** Czy z tej strony w ogóle zgłaszamy: moduły ochrony wyznaczają zakres. */
+	function watched(page) {
+		return !!cfg.pages && cfg.pages.indexOf(page) !== -1;
+	}
+
 	function flush() {
 		if (!queue.length && !scripts) {
 			return;
 		}
-		var report = {t: cfg.token, p: pageType(), e: queue};
+		var page = pageType();
+		if (!watched(page)) {
+			queue = [];
+			scripts = null;
+			return;
+		}
+		var report = {t: cfg.token, p: page, e: queue};
 		if (scripts) {
 			report.s = scripts;
 		}
@@ -194,7 +205,7 @@
 		setTimeout(function () {
 			try {
 				var page = pageType();
-				if (page === 'other') {
+				if (!watched(page)) {
 					return;
 				}
 				var day = new Date().toISOString().slice(0, 10);
