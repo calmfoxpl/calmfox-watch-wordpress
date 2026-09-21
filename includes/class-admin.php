@@ -21,6 +21,7 @@ final class Calmfox_Watch_Admin {
 		add_action('admin_post_calmfox_watch_rotate', array(__CLASS__, 'handle_rotate'));
 		add_action('admin_post_calmfox_watch_repair', array(__CLASS__, 'handle_repair'));
 		add_action('admin_post_calmfox_watch_quota', array(__CLASS__, 'handle_quota'));
+		add_action('admin_post_calmfox_watch_front', array(__CLASS__, 'handle_front'));
 		add_action('admin_post_calmfox_watch_disconnect', array(__CLASS__, 'handle_disconnect'));
 		add_action('admin_notices', array(__CLASS__, 'notices'));
 		add_filter('plugin_action_links_'.plugin_basename(CALMFOX_WATCH_FILE), array(__CLASS__, 'action_links'));
@@ -243,6 +244,22 @@ final class Calmfox_Watch_Admin {
 			/* translators: %s: limit */
 			? sprintf(__('Zapisane — pilnujemy zajętości względem %s.', 'calmfox-watch'), size_format($quota * GB_IN_BYTES))
 			: __('Wyczyszczone — wróciliśmy do informowania, że limit konta nie jest znany.', 'calmfox-watch'));
+	}
+
+	/** Włączenie albo wyłączenie strażnika koszyka i formularzy (skryptu na froncie). */
+	public static function handle_front(): void {
+		self::guard('calmfox_watch_front');
+
+		$on = !empty($_POST['front_watch']);
+		Calmfox_Watch_Settings::update(array('front_watch' => $on));
+		delete_transient(Calmfox_Watch_Endpoint::HEALTH_CACHE);
+		if (!$on) {
+			Calmfox_Watch_Front::forget(); // zgłoszenia z wyłączonego strażnika nie mają już komu służyć
+		}
+
+		self::finish('success', $on
+			? __('Strażnik koszyka i formularzy włączony. Pierwsze zgłoszenia pojawią się, gdy odwiedzający otworzą stronę sklepu lub formularza.', 'calmfox-watch')
+			: __('Strażnik koszyka i formularzy wyłączony. Skrypt zniknął ze strony, a zebrane zgłoszenia zostały usunięte.', 'calmfox-watch'));
 	}
 
 	public static function handle_disconnect(): void {
@@ -616,6 +633,7 @@ final class Calmfox_Watch_Admin {
 
 		$health = Calmfox_Watch_Endpoint::payload('health');
 		self::render_checks(__('Stan usług', 'calmfox-watch'), $health['status'], $health['checks']);
+		self::render_front_card();
 
 		$security = Calmfox_Watch_Endpoint::payload('security');
 		self::render_checks(__('Bezpieczeństwo', 'calmfox-watch'), $security['status'], $security['checks']);
@@ -877,6 +895,63 @@ final class Calmfox_Watch_Admin {
 		echo '<button type="submit" class="button">'.esc_html__('Zapisz limit', 'calmfox-watch').'</button>';
 		echo '<p class="cw-detail">'.esc_html__('Znajdziesz go w panelu hostingu (albo w umowie). Zostaw puste, jeśli nie wiesz — wtedy pokazujemy tylko rozmiar strony, bez zgadywania.', 'calmfox-watch').'</p>';
 		echo '</form>';
+	}
+
+	/**
+	 * Strażnik koszyka i formularzy: przełącznik, ostatnie błędy zgłoszone przez
+	 * przeglądarki i nowe skrypty na stronach sklepu. Stan checków widać wyżej,
+	 * w „Stanie usług"; tu jest to, z czego ten stan wynika.
+	 */
+	private static function render_front_card(): void {
+		$on    = Calmfox_Watch_Front::enabled();
+		$block = Calmfox_Watch_Front::payload_block();
+
+		echo '<div class="card cw-card"><h2>'.esc_html__('Koszyk i formularze', 'calmfox-watch').'</h2>';
+		echo '<p class="cw-detail">'.esc_html__('Mały skrypt na stronach zgłasza błędy JavaScript i nieudane żądania koszyka, zamówienia i formularzy. Nie zbiera treści formularzy, danych osobowych ani ciasteczek. Liczniki koszyka, zamówień i wysłanych formularzy działają po stronie serwera, niezależnie od skryptu.', 'calmfox-watch').'</p>';
+
+		echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+		wp_nonce_field('calmfox_watch_front');
+		echo '<input type="hidden" name="action" value="calmfox_watch_front">';
+		if ($on) {
+			echo '<button type="submit" class="button">'.esc_html__('Wyłącz skrypt strażnika', 'calmfox-watch').'</button>';
+		} else {
+			echo '<input type="hidden" name="front_watch" value="1">';
+			echo '<button type="submit" class="button button-primary">'.esc_html__('Włącz skrypt strażnika', 'calmfox-watch').'</button>';
+		}
+		echo '</form>';
+
+		$activity = $block['activity'];
+		echo '<p>';
+		/* translators: 1: dodania do koszyka, 2: zamówienia, 3: formularze */
+		echo esc_html(sprintf(__('Ostatnia doba: %1$d dodań do koszyka, %2$d zamówień, %3$d wysłanych formularzy.', 'calmfox-watch'),
+			(int) $activity['cart'], (int) $activity['orders'], (int) $activity['forms']));
+		echo '</p>';
+
+		if (array() !== $block['errors']) {
+			echo '<table class="widefat striped cw-table"><tbody>';
+			foreach (array_slice($block['errors'], 0, 5) as $error) {
+				$when = mysql2date(get_option('time_format'), get_date_from_gmt((string) $error['lastAt']));
+				echo '<tr><td>'.esc_html(Calmfox_Watch_Front::page_label((string) $error['page'])).'</td>';
+				echo '<td><strong>'.esc_html(Calmfox_Watch_Front::describe(array('kind' => $error['kind'], 'message' => $error['message'], 'source' => (string) $error['source']))).'</strong>';
+				if (null !== $error['source']) {
+					echo '<br><code>'.esc_html((string) $error['source']).'</code>';
+				}
+				/* translators: 1: liczba, 2: godzina */
+				echo '</td><td class="cw-detail">'.esc_html(sprintf(__('%1$d×, ostatnio %2$s', 'calmfox-watch'), (int) $error['count'], $when)).'</td></tr>';
+			}
+			echo '</tbody></table>';
+		} elseif ($on) {
+			echo '<p>'.esc_html__('Brak zgłoszonych błędów z ostatniej doby.', 'calmfox-watch').'</p>';
+		}
+
+		if (array() !== $block['newScripts']) {
+			echo '<h3>'.esc_html__('Nowe skrypty na stronach sklepu', 'calmfox-watch').'</h3><ul>';
+			foreach ($block['newScripts'] as $script) {
+				echo '<li><code>'.esc_html((string) $script['src']).'</code> <span class="cw-detail">('.esc_html(Calmfox_Watch_Front::page_label((string) $script['page']).', '.mysql2date(get_option('date_format'), get_date_from_gmt((string) $script['firstAt']))).')</span></li>';
+			}
+			echo '</ul>';
+		}
+		echo '</div>';
 	}
 
 	/** @param array<int, array<string, mixed>> $entries */

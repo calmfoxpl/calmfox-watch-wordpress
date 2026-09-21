@@ -20,6 +20,10 @@ if ('cli' !== PHP_SAPI) {
 
 define('ABSPATH', __DIR__.'/');
 define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
+define('DAY_IN_SECONDS', 86400);
+define('WEEK_IN_SECONDS', 604800);
+define('CALMFOX_WATCH_DIR', dirname(__DIR__).'/');
 
 final class WP_Error {
 
@@ -218,6 +222,56 @@ function wp_kses_post(string $html): string {
 	return (string) preg_replace('#<script\b.*?</script>#is', '', $html);
 }
 
+function delete_option(string $name): bool {
+	unset(Calmfox_Watch_Test_State::$options[$name]);
+
+	return true;
+}
+
+function wp_strip_all_tags(string $text): string {
+	return trim(strip_tags($text));
+}
+
+function wp_date(string $format, int $timestamp): string {
+	return gmdate($format, $timestamp);
+}
+
+final class WP_REST_Response {
+
+	/** @var mixed */
+	public $data;
+
+	/** @var int */
+	public $status;
+
+	/** @var array<string, string> */
+	public $headers = array();
+
+	/** @param mixed $data */
+	public function __construct($data = null, int $status = 200) {
+		$this->data   = $data;
+		$this->status = $status;
+	}
+
+	public function header(string $name, string $value): void {
+		$this->headers[$name] = $value;
+	}
+}
+
+final class Calmfox_Watch_Test_Request {
+
+	/** @var string */
+	private $body;
+
+	public function __construct(string $body) {
+		$this->body = $body;
+	}
+
+	public function get_body(): string {
+		return $this->body;
+	}
+}
+
 function calmfox_watch_api_url(): string {
 	return 'https://hub.example';
 }
@@ -225,3 +279,5 @@ function calmfox_watch_api_url(): string {
 require_once __DIR__.'/../includes/class-settings.php';
 require_once __DIR__.'/../includes/class-hub.php';
 require_once __DIR__.'/../includes/class-agreements.php';
+require_once __DIR__.'/../includes/class-activity.php';
+require_once __DIR__.'/../includes/class-front.php';

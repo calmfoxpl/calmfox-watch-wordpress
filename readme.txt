@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,12 +17,13 @@ Wtyczka łączy Twoją stronę z panelem Calmfox Watch (watch.calmfox.net):
 * **Zdrowie usług** — baza danych, miejsce na dysku, połączenie z serwerem poczty (SMTP), harmonogram WP-Cron, cache obiektowy (Redis/Memcached), Elasticsearch (ElasticPress). Wyniki publikuje sekretny endpoint odpytywany przez monitoring; awaria usługi otwiera incydent w panelu.
 * **Higiena bezpieczeństwa** — proste, uczciwe sprawdzenia konfiguracji (sole, edytor plików, XML-RPC, uprawnienia plików, wersja PHP, zaległe aktualizacje). To NIE jest audyt bezpieczeństwa ani skaner malware.
 * **Historia aktualizacji** — każda aktualizacja core/wtyczek/motywów z wersją przed i po, zbierana od instalacji wtyczki. W panelu spina się z osią incydentów („co się zmieniło przed awarią").
+* **Strażnik koszyka i formularzy**: mały skrypt zgłasza błędy JavaScript i nieudane żądania na stronach produktu, koszyka, zamówienia i formularzy, a liczniki po stronie serwera pilnują, czy klienci dodają do koszyka, składają zamówienia i czy formularze wysyłają pocztę. Zepsuty koszyk przy działającej stronie otwiera zdarzenie w panelu, z nazwą błędu i skryptu, który pojawił się niedawno.
 * **Konto Free od ręki** — aktywacja wprost z wtyczki, logowanie linkiem z e-maila, bez hasła.
 
 Własne usługi (RabbitMQ, kolejki, inne demony) dorzucisz filtrem `calmfox_watch_health_checks` — przykład w kodzie wtyczki.
 
 = Prywatność =
-Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek i stan automatycznych aktualizacji). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
+Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek i stan automatycznych aktualizacji). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Strażnik koszyka i formularzy zapisuje w bazie strony treść błędów JavaScript, plik, w którym padły, i spis skryptów na stronach sklepu; panel dostaje ich zestawienie oraz liczby dodań do koszyka, zamówień i wysłanych formularzy. Nie zbiera wartości pól, treści formularzy, ciasteczek ani adresów z parametrami, a komunikat serwera poczty trafia do panelu bez adresów e-mail. Skrypt wyłączysz jednym przyciskiem na ekranie wtyczki. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
 
 = Multisite =
 Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobno (własny sekret, własny adres, własna strona w panelu), a liczba kont z pełnymi uprawnieniami obejmuje też super-adminów sieci, bo mają dostęp do wszystkich podstron. Historia aktualizacji jest wspólna dla sieci, tak jak wspólne są wtyczki i motywy. Zalecamy aktywację sieciową: przy aktywacji tylko na wybranej podstronie historia zapisze wyłącznie te aktualizacje, które akurat poszły w jej kontekście. Rozmiar instalacji na multisite dotyczy całej sieci i tak jest opisany.
@@ -38,6 +39,12 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.11.0 =
+* Strażnik koszyka i formularzy. Skrypt dodany do koszyka, który go wysypuje, był dotąd niewidoczny dla monitoringu: strona odpowiadała, a klient nie mógł nic kupić. Teraz przeglądarki odwiedzających zgłaszają wtyczce błędy JavaScript, skrypty, które się nie wczytały, i nieudane żądania koszyka, zamówienia oraz formularzy. Panel dostaje zestawienie przy zwykłym sprawdzeniu i otwiera zdarzenie, w którym widać, na jakiej stronie padło, jaki błąd, w którym pliku i czy na tej stronie pojawił się niedawno nowy skrypt.
+* Liczniki po stronie serwera: dodania do koszyka, zamówienia i nieudane płatności w WooCommerce oraz wysłane formularze (Contact Form 7, Gravity Forms, WPForms, Elementor Pro, Fluent Forms, Formidable) i nieudane wysyłki poczty. Brak dodań do koszyka o porze, w której zwykle jest ich kilka, jest sygnałem nawet wtedy, gdy przeglądarka nie zdążyła niczego zgłosić.
+* Nowe parametry w „Stanie usług": błędy skryptów w koszyku i formularzach, ruch w koszyku i zamówieniach, formularze i wysyłka poczty. Każdy ma stan „OK" albo „uwaga", nigdy „awaria", bo strona w tym czasie działa.
+* Karta „Koszyk i formularze" na ekranie wtyczki: liczby z ostatniej doby, ostatnie błędy, nowe skrypty i przycisk wyłączający skrypt strażnika.
 
 = 1.10.0 =
 * Zakładanie konta Free z wtyczki pyta o akceptację regulaminu i dokumentów prawnych, gdy panel je opublikuje: w formularzu pojawiają się tytuły z wersją, treść każdego dokumentu do rozwinięcia i jedno pole „Akceptuję powyższe dokumenty". Bez zaznaczenia konto nie powstaje, a zgoda zapisuje się w panelu razem z kontem. Dopóki żaden dokument nie obowiązuje, formularz wygląda jak dotąd.

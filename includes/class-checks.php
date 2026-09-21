@@ -25,8 +25,10 @@ final class Calmfox_Watch_Checks {
 			self::check_cron(),
 			self::check_object_cache(),
 			self::check_elasticpress(),
+			// Koszyk i formularze: wyłącznie ok/warn, strona w tym czasie odpowiada.
+			Calmfox_Watch_Front::check(),
 		);
-		$checks = array_values(array_filter($checks));
+		$checks = array_values(array_filter(array_merge($checks, Calmfox_Watch_Activity::checks())));
 
 		/**
 		 * Deweloper strony dokłada własne usługi:
