@@ -3,7 +3,7 @@
  * Plugin Name:       Calmfox Watch
  * Plugin URI:        https://watch.calmfox.net
  * Description:       Monitoring zdrowia WordPressa dla Calmfox Watch: sekretny endpoint stanu usług (baza, dysk, poczta, cron, cache), podstawowa higiena bezpieczeństwa i historia aktualizacji. Konto Free aktywujesz wprost z wtyczki.
- * Version:           1.9.3
+ * Version:           1.9.4
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Calmfox
@@ -15,7 +15,7 @@
 
 defined('ABSPATH') || exit;
 
-define('CALMFOX_WATCH_VERSION', '1.9.3');
+define('CALMFOX_WATCH_VERSION', '1.9.4');
 define('CALMFOX_WATCH_FILE', __FILE__);
 define('CALMFOX_WATCH_DIR', plugin_dir_path(__FILE__));
 

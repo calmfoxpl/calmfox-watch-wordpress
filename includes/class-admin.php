@@ -14,6 +14,7 @@ final class Calmfox_Watch_Admin {
 		add_action('admin_menu', array(__CLASS__, 'menu'));
 		add_action('admin_init', array(__CLASS__, 'redirect_legacy_screen'));
 		add_action('wp_dashboard_setup', array(__CLASS__, 'dashboard_widget'));
+		add_action('admin_footer-index.php', array(__CLASS__, 'widen_dashboard_widget'));
 		add_action('admin_post_calmfox_watch_register', array(__CLASS__, 'handle_register'));
 		add_action('admin_post_calmfox_watch_connect', array(__CLASS__, 'handle_connect'));
 		add_action('admin_init', array(__CLASS__, 'maybe_finish_connect'));
@@ -341,6 +342,38 @@ final class Calmfox_Watch_Admin {
 			return;
 		}
 		wp_add_dashboard_widget('calmfox_watch_health', __('Calmfox Watch: kondycja strony', 'calmfox-watch'), array(__CLASS__, 'render_dashboard_widget'));
+	}
+
+	/**
+	 * Kafelek na pełną szerokość, nad kolumnami kokpitu.
+	 *
+	 * Kafelek kokpitu nie może być szerszy niż jego kolumna, a w typowym układzie (3–4
+	 * kolumny) trzy kolumny kafelka nie mają się gdzie zmieścić. WordPress nie daje
+	 * kafelkowi rozpiąć się na kilka kolumn, więc skrypt przenosi go do własnego paska
+	 * nad nimi. Zwijanie i ukrywanie w „Opcjach ekranu" dalej działają, bo przenosimy
+	 * ten sam element razem z jego identyfikatorem. Bez JavaScriptu kafelek zostaje
+	 * w kolumnie i układa się w słupek.
+	 */
+	public static function widen_dashboard_widget(): void {
+		if (!current_user_can(self::CAP)) {
+			return;
+		}
+		?>
+<script>
+(function () {
+	var box = document.getElementById('calmfox_watch_health');
+	var columns = document.getElementById('dashboard-widgets');
+	if (!box || !columns) {
+		return;
+	}
+	var wide = document.createElement('div');
+	wide.id = 'cw-dashboard-wide';
+	columns.parentNode.insertBefore(wide, columns);
+	wide.appendChild(box);
+	box.classList.add('cw-wide');
+})();
+</script>
+		<?php
 	}
 
 	public static function render_dashboard_widget(): void {

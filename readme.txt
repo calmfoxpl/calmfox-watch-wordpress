@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.3
+Stable tag: 1.9.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,9 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.9.4 =
+* Kafelek stoi na pełnej szerokości nad kolumnami kokpitu, więc jego trzy kolumny mieszczą się obok siebie przy każdym układzie kokpitu.
 
 = 1.9.3 =
 * Kafelek na pulpicie w trzech kolumnach: ocena z obszarami, sprawy do przejrzenia, parametry monitoringu z przyciskami. W wąskiej kolumnie kokpitu kolumny układają się jedna pod drugą.

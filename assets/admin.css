@@ -55,6 +55,12 @@
    Układ zależy od szerokości SAMEGO kafelka (zapytanie o kontener), bo ten sam kafelek
    stoi raz w wąskiej kolumnie kokpitu, a raz w szerokiej przy układzie jednokolumnowym.
    W wąskiej kolumny układają się jedna pod drugą, przedzielone kreską. */
+#cw-dashboard-wide { padding: 0 8px; }
+#cw-dashboard-wide .postbox { min-width: 0; }
+/* Przeniesiony kafelek nie jest już w kolumnie z sortowaniem: uchwyt przesuwania
+   i strzałki kolejności nic by nie robiły. */
+#cw-dashboard-wide .hndle { cursor: default; }
+#cw-dashboard-wide .handle-order-higher, #cw-dashboard-wide .handle-order-lower { display: none; }
 .calmfox-watch.cw-widget { container-type: inline-size; }
 .calmfox-watch.cw-widget .cw-widget-grid { display: grid; grid-template-columns: 1fr; }
 .calmfox-watch.cw-widget .cw-widget-col { min-width: 0; padding: 12px 0; border-top: 1px solid #f0f0f1; }
