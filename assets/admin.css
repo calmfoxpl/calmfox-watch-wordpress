@@ -40,26 +40,37 @@
 
 /* Kafelek na pulpicie kokpitu: ten sam arkusz co ekran wtyczki, ale wąska
    przestrzeń, więc bez tabel i bez kart. */
-.calmfox-watch.cw-widget .cw-widget-head { margin-top: 0; }
-.calmfox-watch.cw-widget .cw-widget-list { margin: 8px 0 4px; }
+.calmfox-watch.cw-widget .cw-widget-list { margin: 4px 0; }
 .calmfox-watch.cw-widget .cw-widget-list li { padding: 6px 0; border-top: 1px solid #f0f0f1; }
 .calmfox-watch.cw-widget .cw-widget-list li:first-child { border-top: 0; }
 .calmfox-watch.cw-widget .cw-detail { color: #646970; }
-.calmfox-watch.cw-widget .cw-widget-params-label { margin: 10px 0 4px; }
 .calmfox-watch.cw-widget .cw-widget-params { display: flex; flex-wrap: wrap; gap: 5px; }
 .calmfox-watch.cw-widget .cw-widget-param { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid #dcdcde; border-radius: 999px; font-size: 11px; color: #3c434a; background: #f6f7f7; }
-.calmfox-watch.cw-widget .cw-widget-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+.calmfox-watch.cw-widget .cw-widget-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
 .calmfox-watch.cw-widget .cw-widget-dot-ok { background: #116329; }
 .calmfox-watch.cw-widget .cw-widget-dot-warn { background: #996800; }
 .calmfox-watch.cw-widget .cw-widget-dot-fail { background: #b32d2e; }
 
-/* Pierścień i reszta kafelka stoją obok siebie, dopóki jest na to miejsce: kokpit
-   WordPressa daje kolumnę węższą niż 400 px, więc przy zwężeniu rysunek schodzi nad
-   treść zamiast ją ściskać. Szerokość pierścienia w procentach, bo kolumna kokpitu
-   zmienia się z szerokością okna. */
-.calmfox-watch.cw-widget .cw-widget-body { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; margin-top: 10px; }
-.calmfox-watch.cw-widget .cw-widget-body .cw-ring { flex: 0 0 auto; width: 140px; max-width: 42%; margin: 0; }
-.calmfox-watch.cw-widget .cw-widget-rest { flex: 1 1 200px; min-width: 0; }
+/* Kafelek w trzech kolumnach: ocena z obszarami, sprawy, parametry z wyjściami.
+   Układ zależy od szerokości SAMEGO kafelka (zapytanie o kontener), bo ten sam kafelek
+   stoi raz w wąskiej kolumnie kokpitu, a raz w szerokiej przy układzie jednokolumnowym.
+   W wąskiej kolumny układają się jedna pod drugą, przedzielone kreską. */
+.calmfox-watch.cw-widget { container-type: inline-size; }
+.calmfox-watch.cw-widget .cw-widget-grid { display: grid; grid-template-columns: 1fr; }
+.calmfox-watch.cw-widget .cw-widget-col { min-width: 0; padding: 12px 0; border-top: 1px solid #f0f0f1; }
+.calmfox-watch.cw-widget .cw-widget-col:first-child { padding-top: 0; border-top: 0; }
+.calmfox-watch.cw-widget .cw-widget-col:last-child { padding-bottom: 0; }
+@container (min-width: 720px) {
+  .calmfox-watch.cw-widget .cw-widget-grid { grid-template-columns: 1.1fr 1.3fr 1fr; }
+  .calmfox-watch.cw-widget .cw-widget-col { padding: 0 18px; border-top: 0; border-left: 1px solid #f0f0f1; }
+  .calmfox-watch.cw-widget .cw-widget-col:first-child { padding-left: 0; border-left: 0; }
+  .calmfox-watch.cw-widget .cw-widget-col:last-child { padding-right: 0; }
+}
+.calmfox-watch.cw-widget .cw-widget-score-row { display: flex; align-items: center; gap: 16px; }
+.calmfox-watch.cw-widget .cw-widget-score-row .cw-ring { flex: 0 0 118px; width: 118px; max-width: none; margin: 0; }
+.calmfox-watch.cw-widget .cw-widget-col-label { margin: 0 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #646970; }
+.calmfox-watch.cw-widget .cw-widget-side .cw-widget-head { margin: 12px 0 0; color: #646970; }
+.calmfox-watch.cw-widget .cw-widget-side .cw-widget-actions { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Trzy liczby na jedno spojrzenie. Skala jest kokpitowa (13 px podstawy), więc liczba
    jest wyraźnie większa od etykiety, ale nie konkuruje z liczbą w pierścieniu. */
@@ -72,8 +83,9 @@
 /* Zero uwag i zero awarii przygaszamy: zero nie jest wiadomością, tylko jej brakiem. */
 .calmfox-watch.cw-widget .cw-count-zero b { color: #a7aaad; }
 
-.calmfox-watch.cw-widget .cw-widget-areas { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; font-size: 12px; }
-.calmfox-watch.cw-widget .cw-widget-areas li { display: inline-flex; align-items: center; gap: 5px; margin: 0; color: #3c434a; }
+.calmfox-watch.cw-widget .cw-widget-areas { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 12px; }
+.calmfox-watch.cw-widget .cw-widget-areas li { display: flex; align-items: center; gap: 7px; margin: 0; padding: 2px 0; color: #3c434a; }
+.calmfox-watch.cw-widget .cw-widget-area-name { flex: 1 1 auto; min-width: 0; }
 .calmfox-watch.cw-widget .cw-widget-areas b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Zachęta stoi na miejscu, w którym oceny nie ma — obok pustego pierścienia — więc
@@ -83,7 +95,6 @@
 .calmfox-watch.cw-widget .cw-widget-upsell ul { margin: 0 0 10px; }
 .calmfox-watch.cw-widget .cw-widget-upsell li { margin: 0 0 2px; padding-left: 14px; position: relative; color: #3c434a; }
 .calmfox-watch.cw-widget .cw-widget-upsell li:before { content: '+'; position: absolute; left: 0; color: #2271b1; font-weight: 700; }
-.calmfox-watch.cw-widget .cw-widget-actions { margin: 12px 0 0; }
 
 /* Kondycja strony: liczba z panelu razem z pokryciem pomiaru. Barwę wybiera hub
    (pasmo), wtyczka nie powtarza progów — dwie kopie rozjechałyby się przy pierwszej
@@ -120,3 +131,9 @@
 .calmfox-watch .cw-score-area { flex: 1 1 140px; }
 .calmfox-watch .cw-score-points { font-variant-numeric: tabular-nums; color: #1d2327; }
 .calmfox-watch .cw-score-unlock { flex-basis: 100%; font-size: 12px; color: #646970; }
+
+/* Kafelek niepołączonej strony: pusty pierścień i zachęta obok siebie. */
+.calmfox-watch.cw-widget .cw-widget-body { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }
+.calmfox-watch.cw-widget .cw-widget-body .cw-ring { flex: 0 0 auto; width: 118px; max-width: 42%; margin: 0; }
+.calmfox-watch.cw-widget .cw-widget-rest { flex: 1 1 200px; min-width: 0; }
+.calmfox-watch.cw-widget .cw-widget-rest .cw-widget-upsell { margin-top: 0; }

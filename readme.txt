@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.2
+Stable tag: 1.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,9 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.9.3 =
+* Kafelek na pulpicie w trzech kolumnach: ocena z obszarami, sprawy do przejrzenia, parametry monitoringu z przyciskami. W wąskiej kolumnie kokpitu kolumny układają się jedna pod drugą.
 
 = 1.9.2 =
 * Pierścień kondycji na ekranie wtyczki ma stały, niewielki rozmiar i stoi obok legendy obszarów, a nie nad nią.
