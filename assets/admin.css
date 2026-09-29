@@ -108,8 +108,15 @@
 .calmfox-watch .cw-score-meta { margin: 6px 0 0; color: #646970; }
 .calmfox-watch .cw-score-note { margin: 10px 0 0; color: #646970; }
 .calmfox-watch .cw-score-cap { margin: 8px 0 0; color: #d63638; }
+/* Karta na ekranie wtyczki: mały pierścień z lewej, podpis i legenda obszarów z prawej.
+   Przy wąskiej karcie legenda schodzi pod pierścień. */
+.calmfox-watch .cw-score-body { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-top: 4px; }
+.calmfox-watch .cw-score-body .cw-ring { flex: 0 0 auto; width: 140px; max-width: 40%; margin: 0; }
+.calmfox-watch .cw-score-rest { flex: 1 1 220px; min-width: 0; }
+.calmfox-watch .cw-score-rest .cw-score-meta { margin-top: 0; }
+.calmfox-watch .cw-score-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 999px; align-self: center; }
 .calmfox-watch .cw-score-areas { margin: 12px 0 4px; }
-.calmfox-watch .cw-score-areas li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0 0 6px; }
+.calmfox-watch .cw-score-areas li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0 0 4px; }
 .calmfox-watch .cw-score-area { flex: 1 1 140px; }
 .calmfox-watch .cw-score-points { font-variant-numeric: tabular-nums; color: #1d2327; }
 .calmfox-watch .cw-score-unlock { flex-basis: 100%; font-size: 12px; color: #646970; }

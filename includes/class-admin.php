@@ -466,6 +466,8 @@ final class Calmfox_Watch_Admin {
 	 * nie udaje pomiaru — dlatego nie ma tu ani jednej liczby o stanie strony.
 	 */
 	private static function render_ghost_ring(): void {
+		// Wymiary w atrybutach SVG są zabezpieczeniem na wypadek, gdy arkusz nie dotrze
+		// (stara wersja w pamięci przeglądarki): bez nich rysunek rozlewa się na całą kartę.
 		echo '<div class="cw-ring">';
 		printf('<svg viewBox="0 0 %1$d %1$d" aria-hidden="true">', (int) Calmfox_Watch_Score_Ring::BOX);
 		foreach (Calmfox_Watch_Score_Ring::placeholder() as $segment) {
@@ -647,9 +649,11 @@ final class Calmfox_Watch_Admin {
 			return;
 		}
 
+		// Wymiary w atrybutach SVG są zabezpieczeniem na wypadek, gdy arkusz nie dotrze
+		// (stara wersja w pamięci przeglądarki): bez nich rysunek rozlewa się na całą kartę.
 		echo '<div class="cw-ring">';
 		printf(
-			'<svg viewBox="0 0 %1$d %1$d" role="img" aria-label="%2$s">',
+			'<svg viewBox="0 0 %1$d %1$d" width="140" height="140" role="img" aria-label="%2$s">',
 			(int) Calmfox_Watch_Score_Ring::BOX,
 			/* translators: %s: ocena strony w skali 0-100 */
 			esc_attr(sprintf(__('Kondycja strony: %s na 100.', 'calmfox-watch'), $overall))
@@ -702,7 +706,11 @@ final class Calmfox_Watch_Admin {
 
 		echo '<div class="card cw-card cw-score">';
 		echo '<h2>'.esc_html__('Kondycja strony', 'calmfox-watch').'</h2>';
+		// Pierścień i legenda obok siebie, jak na kafelku pulpitu: pierścień jest skrótem,
+		// liczby obszarów obok niego mówią, skąd się wziął.
+		echo '<div class="cw-score-body">';
 		self::render_score_ring($score);
+		echo '<div class="cw-score-rest">';
 
 		$coverage = (int) ($score['coverage'] ?? 0);
 		$measured = 0;
@@ -730,7 +738,9 @@ final class Calmfox_Watch_Admin {
 		echo '<ul class="cw-score-areas">';
 		foreach ($areas as $area) {
 			$known = !empty($area['measured']) && empty($area['stale']);
-			echo '<li><span class="cw-score-area">'.esc_html((string) ($area['label'] ?? '')).'</span>';
+			$color = $known ? Calmfox_Watch_Score_Ring::color((string) ($area['area'] ?? '')) : '#c3c4c7';
+			echo '<li><span class="cw-score-dot" style="background: '.esc_attr($color).'"></span>';
+			echo '<span class="cw-score-area">'.esc_html((string) ($area['label'] ?? '')).'</span>';
 			echo '<span class="cw-score-points">'.($known ? esc_html((string) $area['score']) : esc_html__('nie mierzymy', 'calmfox-watch')).'</span>';
 			if (!$known && !empty($area['missingGroups'])) {
 				$unlocks = array();
@@ -746,6 +756,7 @@ final class Calmfox_Watch_Admin {
 			echo '</li>';
 		}
 		echo '</ul>';
+		echo '</div></div>';
 
 		echo '<p><a class="button" href="'.esc_url(Calmfox_Watch_Settings::panel_link()).'" target="_blank" rel="noopener">'.esc_html__('Zobacz, co zabiera punkty', 'calmfox-watch').'</a></p>';
 		echo '</div>';
