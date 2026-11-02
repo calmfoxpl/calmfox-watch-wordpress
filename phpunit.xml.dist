@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Testy nie potrzebują instalacji WordPressa ani bazy: tests/bootstrap.php podstawia
+    garść funkcji rdzenia (opcje, transienty, HTTP) i ładuje klasy wtyczki wprost.
+    Uruchomienie: composer install && vendor/bin/phpunit (dowolny PHPUnit 10+).
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnWarning="true"
+         failOnRisky="true"
+         beStrictAboutOutputDuringTests="true">
+    <testsuites>
+        <testsuite name="calmfox-watch-wordpress">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory suffix=".php">includes</directory>
+        </include>
+    </source>
+</phpunit>

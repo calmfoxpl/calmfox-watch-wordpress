@@ -76,6 +76,7 @@ final class Calmfox_Watch_Endpoint {
 			}
 			set_transient($transient, $payload, 10 * MINUTE_IN_SECONDS);
 		} else {
+			Calmfox_Watch_Activity::start(); // od pierwszego odpytania cisza w sklepie zaczyna coś znaczyć
 			$result  = Calmfox_Watch_Checks::run();
 			$payload = array(
 				'schema' => 1,
@@ -85,6 +86,10 @@ final class Calmfox_Watch_Endpoint {
 				'site'   => Calmfox_Watch_Checks::site_info(),
 				// Sygnały do wykrywania zmian po stronie huba (nowy administrator).
 				'signals' => Calmfox_Watch_Checks::security_signals(),
+				// Szczegóły do checków koszyka i formularzy: co, gdzie i od kiedy.
+				'front'   => Calmfox_Watch_Front::payload_block(),
+				// Procesy włączone przez klienta — z nich hub zakłada elementy obserwowane.
+				'processes' => Calmfox_Watch_Modules::processes(),
 			);
 			set_transient($transient, $payload, MINUTE_IN_SECONDS);
 		}

@@ -13,17 +13,29 @@ final class Calmfox_Watch_Hub {
 	 * Aktywacja pakietu Free wprost z wtyczki: konto + strona + sondy po stronie
 	 * huba, mail z linkiem logowania na podany adres.
 	 *
+	 * `$accepted_agreements` to identyfikatory dokumentów, na które administrator się
+	 * zgodził. Hub rozróżnia TRZY przypadki, więc `null` i pusta lista to nie to samo:
+	 * `null` = pola nie wysyłamy (lista dokumentów nie doszła, o zgodę zapyta panel),
+	 * pusta lista = „pobrałem listę i nic nie obowiązuje".
+	 *
+	 * @param array<int, string>|null $accepted_agreements
+	 *
 	 * @return array{ok: bool, message: string, data?: array<string, mixed>}
 	 */
-	public static function register(string $email): array {
-		$result = self::call('/api/public/plugin/register', array(
+	public static function register(string $email, ?array $accepted_agreements = null): array {
+		$body = array(
 			'domain'    => self::domain(),
 			'email'     => $email,
 			'healthUrl' => Calmfox_Watch_Settings::health_url(),
 			'nonce'     => Calmfox_Watch_Settings::make_pairing_nonce(),
 			'cms'       => 'WordPress',
 			'sitemap'   => Calmfox_Watch_Settings::sitemap_url(),
-		), 201);
+		);
+		if (null !== $accepted_agreements) {
+			$body['acceptedAgreements'] = array_values($accepted_agreements);
+		}
+
+		$result = self::call('/api/public/plugin/register', $body, 201);
 		Calmfox_Watch_Settings::clear_pairing_nonce();
 
 		if ($result['ok']) {
@@ -32,6 +44,53 @@ final class Calmfox_Watch_Hub {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Dokumenty do akceptacji przy zakładaniu konta (regulamin, polityka prywatności…).
+	 *
+	 * `null` znaczy „lista NIE DOSZŁA" (błąd sieci, 404 ze starszego huba, 5xx, obcy
+	 * format), a pusta tablica „nic nie obowiązuje". To rozróżnienie niesie cała reszta:
+	 * przy `null` rejestracja idzie bez pola zgody, bo strona nie może utknąć z powodu
+	 * dokumentów. Treści nigdzie nie zapisujemy — każde wywołanie to świeża lista.
+	 *
+	 * @param string $locale `pl` albo `en` — język ekranu wtyczki.
+	 *
+	 * @return array<int, array{id: string, title: string, version: string, typeLabel: string, content: string, contentLocale: string}>|null
+	 */
+	public static function agreements(string $locale): ?array {
+		$response = wp_remote_get(calmfox_watch_api_url().'/api/public/agreements', array(
+			'timeout' => 8,
+			'headers' => array('Accept' => 'application/json', 'X-Locale' => $locale),
+		));
+		if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+			return null;
+		}
+
+		$list = json_decode((string) wp_remote_retrieve_body($response), true);
+		if (!is_array($list) || array_values($list) !== $list) {
+			return null;
+		}
+
+		$agreements = array();
+		foreach ($list as $item) {
+			// Dokumentu bez identyfikatora nie da się zaakceptować, więc hub i tak
+			// odpowiedziałby 422. Wolimy uznać, że lista nie doszła, niż pokazać zgodę,
+			// której nie umiemy wysłać.
+			if (!is_array($item) || !isset($item['id']) || !is_string($item['id']) || '' === $item['id']) {
+				return null;
+			}
+			$agreements[] = array(
+				'id'            => $item['id'],
+				'title'         => (string) ($item['title'] ?? ''),
+				'version'       => (string) ($item['version'] ?? ''),
+				'typeLabel'     => (string) ($item['typeLabel'] ?? ''),
+				'content'       => (string) ($item['content'] ?? ''),
+				'contentLocale' => (string) ($item['contentLocale'] ?? ''),
+			);
+		}
+
+		return $agreements;
 	}
 
 	/**

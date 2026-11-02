@@ -26,7 +26,8 @@ final class Calmfox_Watch_Checks {
 			self::check_object_cache(),
 			self::check_elasticpress(),
 		);
-		$checks = array_values(array_filter($checks));
+		// Moduły ochrony (koszyk, formularze): wyłącznie ok/warn, strona w tym czasie odpowiada.
+		$checks = array_values(array_filter(array_merge($checks, Calmfox_Watch_Modules::checks())));
 
 		/**
 		 * Deweloper strony dokłada własne usługi:

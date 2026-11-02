@@ -22,6 +22,7 @@ final class Calmfox_Watch_Admin {
 		add_action('admin_post_calmfox_watch_rotate', array(__CLASS__, 'handle_rotate'));
 		add_action('admin_post_calmfox_watch_repair', array(__CLASS__, 'handle_repair'));
 		add_action('admin_post_calmfox_watch_quota', array(__CLASS__, 'handle_quota'));
+		add_action('admin_post_calmfox_watch_modules', array(__CLASS__, 'handle_modules'));
 		add_action('admin_post_calmfox_watch_disconnect', array(__CLASS__, 'handle_disconnect'));
 		add_action('admin_notices', array(__CLASS__, 'notices'));
 		add_filter('plugin_action_links_'.plugin_basename(CALMFOX_WATCH_FILE), array(__CLASS__, 'action_links'));
@@ -126,7 +127,14 @@ final class Calmfox_Watch_Admin {
 			self::finish('error', __('Do aktywacji potrzebna jest zgoda na przekazanie adresu e-mail i domeny do Calmfox.', 'calmfox-watch'));
 		}
 
-		$result = Calmfox_Watch_Hub::register($email);
+		// Czy i na co potrzebna jest zgoda, rozstrzyga świeża lista z huba, nie formularz.
+		// Każda odmowa (także 422 z huba, gdy lista zmieniła się w ostatniej chwili) wraca
+		// na ten sam ekran, a on przy wyświetleniu pobiera dokumenty od nowa.
+		$result = Calmfox_Watch_Agreements::register(
+			$email,
+			!empty($_POST['agreements_accepted']),
+			Calmfox_Watch_Agreements::seen_ids(wp_unslash($_POST['agreement_ids'] ?? array()))
+		);
 		self::finish($result['ok'] ? 'success' : 'error', $result['message']);
 	}
 
@@ -239,6 +247,39 @@ final class Calmfox_Watch_Admin {
 			: __('Wyczyszczone — wróciliśmy do informowania, że limit konta nie jest znany.', 'calmfox-watch'));
 	}
 
+	/** Moduły ochrony: koszyk i formularze. Decyzja klienta, domyślnie żaden. */
+	public static function handle_modules(): void {
+		self::guard('calmfox_watch_modules');
+
+		$chosen  = isset($_POST['modules']) && is_array($_POST['modules']) ? array_map('sanitize_key', wp_unslash($_POST['modules'])) : array();
+		$modules = array();
+		foreach (Calmfox_Watch_Modules::all() as $module) {
+			$modules[$module] = in_array($module, $chosen, true);
+		}
+		$before = Calmfox_Watch_Modules::enabled();
+		Calmfox_Watch_Settings::update(array('modules' => $modules));
+		delete_transient(Calmfox_Watch_Endpoint::HEALTH_CACHE);
+
+		$after = Calmfox_Watch_Modules::enabled();
+		if (array() === $after) {
+			// Zgłoszenia z wyłączonych modułów nie mają już komu służyć, a trzymanie
+			// treści błędów „na wszelki wypadek" byłoby zbieraniem danych bez powodu.
+			Calmfox_Watch_Front::forget();
+			self::finish('success', array() === $before
+				? __('Żaden moduł ochrony nie jest włączony.', 'calmfox-watch')
+				: __('Moduły ochrony wyłączone. Skrypt zniknął ze strony, liczniki stanęły, a zebrane zgłoszenia zostały usunięte. Element zniknie z panelu przy najbliższym sprawdzeniu.', 'calmfox-watch'));
+		}
+
+		$labels = array();
+		foreach ($after as $module) {
+			$labels[] = Calmfox_Watch_Modules::label($module);
+		}
+		self::finish('success', sprintf(
+			/* translators: %s: lista modułów */
+			__('Ochrona włączona: %s. Panel doda te elementy przy najbliższym sprawdzeniu, a pierwsze zgłoszenia pojawią się, gdy odwiedzający otworzą te strony.', 'calmfox-watch'),
+			implode(', ', $labels)));
+	}
+
 	public static function handle_disconnect(): void {
 		self::guard('calmfox_watch_disconnect');
 
@@ -308,6 +349,10 @@ final class Calmfox_Watch_Admin {
 			'https://calmfox.pl'
 		), array('a' => array('href' => array(), 'target' => array(), 'rel' => array())));
 		echo '</label></p>';
+		// Regulamin i dokumenty prawne: nic nie rysujemy, gdy hub niczego nie wymaga
+		// albo lista nie doszła (wtedy o zgodę zapyta panel).
+		$agreements = Calmfox_Watch_Agreements::fetch();
+		Calmfox_Watch_Agreements::render(null !== $agreements ? $agreements : array());
 		echo '<p><button type="submit" class="button button-primary">'.esc_html__('Aktywuj pakiet Free', 'calmfox-watch').'</button></p>';
 		echo '</form></div>';
 
@@ -647,6 +692,7 @@ final class Calmfox_Watch_Admin {
 
 		$health = Calmfox_Watch_Endpoint::payload('health');
 		self::render_checks(__('Stan usług', 'calmfox-watch'), $health['status'], $health['checks']);
+		self::render_front_card();
 
 		$security = Calmfox_Watch_Endpoint::payload('security');
 		self::render_checks(__('Bezpieczeństwo', 'calmfox-watch'), $security['status'], $security['checks']);
@@ -917,6 +963,81 @@ final class Calmfox_Watch_Admin {
 		echo '<button type="submit" class="button">'.esc_html__('Zapisz limit', 'calmfox-watch').'</button>';
 		echo '<p class="cw-detail">'.esc_html__('Znajdziesz go w panelu hostingu (albo w umowie). Zostaw puste, jeśli nie wiesz — wtedy pokazujemy tylko rozmiar strony, bez zgadywania.', 'calmfox-watch').'</p>';
 		echo '</form>';
+	}
+
+	/**
+	 * Moduły ochrony: co klient włączył, co widzą przeglądarki odwiedzających i jakie
+	 * skrypty doszły ostatnio na stronach sklepu. Stan samych sprawdzeń jest wyżej,
+	 * w „Stanie usług"; tu jest to, z czego ten stan wynika.
+	 */
+	private static function render_front_card(): void {
+		$paid  = Calmfox_Watch_Modules::plan_allows();
+		$block = Calmfox_Watch_Front::payload_block();
+
+		echo '<div class="card cw-card"><h2>'.esc_html__('Ochrona koszyka i formularzy', 'calmfox-watch').'</h2>';
+		echo '<p class="cw-detail">'.esc_html__('Po włączeniu modułu wtyczka wpina się w ten proces: mały skrypt zgłasza błędy JavaScript i nieudane żądania na jego stronach, a liczniki po stronie serwera pilnują, czy klienci naprawdę kupują i czy formularze wysyłają pocztę. W panelu proces staje się osobnym obserwowanym elementem, z własną historią i zdarzeniami. Nie zbieramy treści formularzy, danych osobowych ani ciasteczek.', 'calmfox-watch').'</p>';
+
+		if (!$paid) {
+			echo '<p>'.esc_html__('Ochrona koszyka i formularzy wchodzi w pakiety płatne. W pakiecie Free pilnujemy dostępności strony i certyfikatu.', 'calmfox-watch').'</p>';
+			echo '<p><a class="button button-primary" href="'.esc_url(Calmfox_Watch_Settings::panel_link('/app/plan')).'" target="_blank" rel="noopener">'.esc_html__('Zobacz pakiety', 'calmfox-watch').'</a></p></div>';
+
+			return;
+		}
+
+		echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+		wp_nonce_field('calmfox_watch_modules');
+		echo '<input type="hidden" name="action" value="calmfox_watch_modules">';
+		foreach (Calmfox_Watch_Modules::all() as $module) {
+			$available = Calmfox_Watch_Modules::available($module);
+			echo '<p><label><input type="checkbox" name="modules[]" value="'.esc_attr($module).'"';
+			checked(Calmfox_Watch_Modules::chosen($module));
+			disabled(!$available);
+			echo '> <strong>'.esc_html(Calmfox_Watch_Modules::label($module)).'</strong></label>';
+			echo '<br><span class="cw-detail">'.esc_html($available
+				? Calmfox_Watch_Modules::description($module)
+				: Calmfox_Watch_Modules::why_unavailable($module)).'</span></p>';
+		}
+		echo '<button type="submit" class="button button-primary">'.esc_html__('Zapisz moduły', 'calmfox-watch').'</button>';
+		echo '</form>';
+
+		if (array() === Calmfox_Watch_Modules::enabled()) {
+			echo '</div>';
+
+			return;
+		}
+
+		$activity = $block['activity'];
+		echo '<p>';
+		/* translators: 1: dodania do koszyka, 2: zamówienia, 3: formularze */
+		echo esc_html(sprintf(__('Ostatnia doba: %1$d dodań do koszyka, %2$d zamówień, %3$d wysłanych formularzy.', 'calmfox-watch'),
+			(int) $activity['cart'], (int) $activity['orders'], (int) $activity['forms']));
+		echo '</p>';
+
+		if (array() !== $block['errors']) {
+			echo '<table class="widefat striped cw-table"><tbody>';
+			foreach (array_slice($block['errors'], 0, 5) as $error) {
+				$when = mysql2date(get_option('time_format'), get_date_from_gmt((string) $error['lastAt']));
+				echo '<tr><td>'.esc_html(Calmfox_Watch_Front::page_label((string) $error['page'])).'</td>';
+				echo '<td><strong>'.esc_html(Calmfox_Watch_Front::describe(array('kind' => $error['kind'], 'message' => $error['message'], 'source' => (string) $error['source']))).'</strong>';
+				if (null !== $error['source']) {
+					echo '<br><code>'.esc_html((string) $error['source']).'</code>';
+				}
+				/* translators: 1: liczba, 2: godzina */
+				echo '</td><td class="cw-detail">'.esc_html(sprintf(__('%1$d×, ostatnio %2$s', 'calmfox-watch'), (int) $error['count'], $when)).'</td></tr>';
+			}
+			echo '</tbody></table>';
+		} else {
+			echo '<p>'.esc_html__('Brak zgłoszonych błędów z ostatniej doby.', 'calmfox-watch').'</p>';
+		}
+
+		if (array() !== $block['newScripts']) {
+			echo '<h3>'.esc_html__('Nowe skrypty na pilnowanych stronach', 'calmfox-watch').'</h3><ul>';
+			foreach ($block['newScripts'] as $script) {
+				echo '<li><code>'.esc_html((string) $script['src']).'</code> <span class="cw-detail">('.esc_html(Calmfox_Watch_Front::page_label((string) $script['page']).', '.mysql2date(get_option('date_format'), get_date_from_gmt((string) $script['firstAt']))).')</span></li>';
+			}
+			echo '</ul>';
+		}
+		echo '</div>';
 	}
 
 	/** @param array<int, array<string, mixed>> $entries */

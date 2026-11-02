@@ -70,6 +70,9 @@ The plugin's interface is currently in Polish.
      the panel, pick an organisation and come back with the plugin paired. The site
      does not have to exist in the panel beforehand.
    - **Free plan**: enter an e-mail address and the account is created on the spot.
+     When the panel has published terms of service or other documents, the form shows
+     them to read and asks for a single acceptance; the content always comes fresh
+     from the panel.
    - **Installation token**: paste the token from the Integrations screen in the
      panel. This is the fallback when the redirect is not an option.
 
@@ -149,6 +152,17 @@ its composition but not who the people are. No content, no users, no passwords.
   plugin shows only the size of the installation, without guessing.
 - Update history starts when the plugin is installed. Earlier changes cannot be
   reconstructed.
+
+## Tests
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+The tests need neither a WordPress install nor a database: `tests/bootstrap.php` stubs
+the core functions, and requests to the panel go to a fake that records what the plugin
+sent.
 
 ## Licence
 

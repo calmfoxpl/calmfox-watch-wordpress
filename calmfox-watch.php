@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Calmfox Watch
  * Plugin URI:        https://watch.calmfox.net
- * Description:       Monitoring zdrowia WordPressa dla Calmfox Watch: sekretny endpoint stanu usług (baza, dysk, poczta, cron, cache), podstawowa higiena bezpieczeństwa i historia aktualizacji. Konto Free aktywujesz wprost z wtyczki.
+ * Description:       Monitoring zdrowia WordPressa dla Calmfox Watch: sekretny endpoint stanu usług (baza, dysk, poczta, cron, cache), podstawowa higiena bezpieczeństwa i historia aktualizacji, strażnik koszyka i formularzy. Konto Free aktywujesz wprost z wtyczki.
  * Version:           1.12.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -21,11 +21,15 @@ define('CALMFOX_WATCH_DIR', plugin_dir_path(__FILE__));
 
 require_once CALMFOX_WATCH_DIR.'includes/class-settings.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-checks.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-activity.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-modules.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-front.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-security.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-history.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-inventory.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-endpoint.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-hub.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-agreements.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-score.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-score-ring.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-admin.php';
@@ -58,6 +62,8 @@ if (Calmfox_Watch_Settings::get('disallow_file_edit') && !defined('DISALLOW_FILE
 }
 
 Calmfox_Watch_History::boot();
+Calmfox_Watch_Activity::boot();
+Calmfox_Watch_Front::boot();
 Calmfox_Watch_Admin::boot();
 Calmfox_Watch_Updater::boot();
 

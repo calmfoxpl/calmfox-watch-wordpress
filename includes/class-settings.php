@@ -31,6 +31,8 @@ final class Calmfox_Watch_Settings {
 			// Naprawy wykonane z panelu wtyczki (odwracalne, trzymane jako flagi).
 			'disable_xmlrpc'    => false,
 			'disallow_file_edit' => false,
+			// Moduły ochrony (koszyk, formularze) — domyślnie żaden, patrz Calmfox_Watch_Modules.
+			'modules'           => array(),
 		);
 		$stored = get_option(self::OPTION, array());
 		$all    = array_merge($defaults, is_array($stored) ? $stored : array());
