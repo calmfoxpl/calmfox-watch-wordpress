@@ -42,6 +42,16 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 = 1.12.0 =
 * Sekcja bezpieczeństwa wysyła spis rdzenia, wtyczek i motywów z wersjami, także wyłączonych. Panel porównuje go z bazą znanych podatności i mówi, do której wersji zaktualizować. Spis jedzie wyłącznie do panelu, tylko z podpisanej odpowiedzi.
 
+= 1.9.4 =
+* Kafelek stoi na pełnej szerokości nad kolumnami kokpitu, więc jego trzy kolumny mieszczą się obok siebie przy każdym układzie kokpitu.
+
+= 1.9.3 =
+* Kafelek na pulpicie w trzech kolumnach: ocena z obszarami, sprawy do przejrzenia, parametry monitoringu z przyciskami. W wąskiej kolumnie kokpitu kolumny układają się jedna pod drugą.
+
+= 1.9.2 =
+* Pierścień kondycji na ekranie wtyczki ma stały, niewielki rozmiar i stoi obok legendy obszarów, a nie nad nią.
+* Pierścień na pulpicie i na ekranie wtyczki, zamiast liczby oceny jak dotąd.
+
 = 1.8.1 =
 * Parowanie kluczem z panelu działa znowu na stronach zakładanych od sierpnia. Klucz instalacji urósł po stronie huba z 16 do 32 znaków (128 bitów zamiast 64), a wtyczka wpuszczała nadal wyłącznie krótszy: świeżo dodana strona odbijała się od komunikatu „Token z panelu ma zły format", choć klucz z panelu był poprawny. Teraz wtyczka przyjmuje obie długości, dokładnie tak jak przyjmuje je hub, więc strony sprzed zmiany parują się dalej swoim krótszym kluczem.
 

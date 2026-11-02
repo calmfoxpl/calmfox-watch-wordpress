@@ -14,6 +14,7 @@ final class Calmfox_Watch_Admin {
 		add_action('admin_menu', array(__CLASS__, 'menu'));
 		add_action('admin_init', array(__CLASS__, 'redirect_legacy_screen'));
 		add_action('wp_dashboard_setup', array(__CLASS__, 'dashboard_widget'));
+		add_action('admin_footer-index.php', array(__CLASS__, 'widen_dashboard_widget'));
 		add_action('admin_post_calmfox_watch_register', array(__CLASS__, 'handle_register'));
 		add_action('admin_post_calmfox_watch_connect', array(__CLASS__, 'handle_connect'));
 		add_action('admin_init', array(__CLASS__, 'maybe_finish_connect'));
@@ -343,6 +344,38 @@ final class Calmfox_Watch_Admin {
 		wp_add_dashboard_widget('calmfox_watch_health', __('Calmfox Watch: kondycja strony', 'calmfox-watch'), array(__CLASS__, 'render_dashboard_widget'));
 	}
 
+	/**
+	 * Kafelek na pełną szerokość, nad kolumnami kokpitu.
+	 *
+	 * Kafelek kokpitu nie może być szerszy niż jego kolumna, a w typowym układzie (3–4
+	 * kolumny) trzy kolumny kafelka nie mają się gdzie zmieścić. WordPress nie daje
+	 * kafelkowi rozpiąć się na kilka kolumn, więc skrypt przenosi go do własnego paska
+	 * nad nimi. Zwijanie i ukrywanie w „Opcjach ekranu" dalej działają, bo przenosimy
+	 * ten sam element razem z jego identyfikatorem. Bez JavaScriptu kafelek zostaje
+	 * w kolumnie i układa się w słupek.
+	 */
+	public static function widen_dashboard_widget(): void {
+		if (!current_user_can(self::CAP)) {
+			return;
+		}
+		?>
+<script>
+(function () {
+	var box = document.getElementById('calmfox_watch_health');
+	var columns = document.getElementById('dashboard-widgets');
+	if (!box || !columns) {
+		return;
+	}
+	var wide = document.createElement('div');
+	wide.id = 'cw-dashboard-wide';
+	columns.parentNode.insertBefore(wide, columns);
+	wide.appendChild(box);
+	box.classList.add('cw-wide');
+})();
+</script>
+		<?php
+	}
+
 	public static function render_dashboard_widget(): void {
 		echo '<div class="calmfox-watch cw-widget">';
 
@@ -365,24 +398,29 @@ final class Calmfox_Watch_Admin {
 			? Calmfox_Watch_Score_Ring::segments($score['areas'])
 			: array();
 
-		$last_poll = (int) Calmfox_Watch_Settings::get('last_poll_at');
-		echo '<p class="cw-widget-head">'.self::badge($summary['status']).' ';
-		echo $last_poll > 0
-			/* translators: %s: ile czasu temu */
-			? esc_html(sprintf(__('Ostatnie odpytanie monitoringu: %s temu.', 'calmfox-watch'), human_time_diff($last_poll)))
-			: esc_html__('Monitoring jeszcze nie odpytał endpointu — pierwsze sprawdzenie w ciągu kilku minut.', 'calmfox-watch');
-		echo '</p>';
+		// Trzy kolumny: ocena, sprawy, to czego pilnujemy. Układ wybiera arkusz według
+		// szerokości samego kafelka (zapytanie o kontener): w wąskiej kolumnie kokpitu
+		// kolumny układają się jedna pod drugą, w szerokiej stoją obok siebie.
+		echo '<div class="cw-widget-grid">';
 
-		echo '<div class="cw-widget-body">';
+		echo '<div class="cw-widget-col cw-widget-score">';
+		echo '<div class="cw-widget-score-row">';
 		if (null === $score) {
 			self::render_ghost_ring();
 		} else {
 			self::render_score_ring($score);
 		}
+		if (array() !== $segments) {
+			self::render_widget_areas($segments);
+		}
+		echo '</div>';
+		if (null === $score) {
+			self::render_widget_upsell();
+		}
+		echo '</div>';
 
-		echo '<div class="cw-widget-rest">';
+		echo '<div class="cw-widget-col cw-widget-issues">';
 		self::render_widget_counts($summary['counts']);
-
 		if (empty($summary['problems'])) {
 			echo '<p>'.esc_html__('Nic nie wymaga uwagi.', 'calmfox-watch').'</p>';
 		} else {
@@ -401,16 +439,14 @@ final class Calmfox_Watch_Admin {
 				echo '<p class="cw-detail">'.esc_html(sprintf(__('Dalszych spraw do przejrzenia: %d.', 'calmfox-watch'), $rest)).'</p>';
 			}
 		}
+		echo '</div>';
 
-		if (array() !== $segments) {
-			self::render_widget_areas($segments);
-		}
-
+		echo '<div class="cw-widget-col cw-widget-side">';
 		// Parametry monitoringu: co na tej stronie w ogóle pilnujemy. Bez tej listy
 		// „nic nie wymaga uwagi" nie mówi, CZEGO właściwie nic nie wymaga.
 		$checks = isset($health['checks']) && is_array($health['checks']) ? $health['checks'] : array();
 		if (!empty($checks)) {
-			echo '<p class="cw-detail cw-widget-params-label">'.esc_html__('Parametry monitoringu na tej stronie:', 'calmfox-watch').'</p>';
+			echo '<p class="cw-widget-col-label">'.esc_html__('Pilnujemy na tej stronie', 'calmfox-watch').'</p>';
 			echo '<div class="cw-widget-params">';
 			foreach ($checks as $check) {
 				$status = isset($check['status']) ? (string) $check['status'] : 'ok';
@@ -421,11 +457,13 @@ final class Calmfox_Watch_Admin {
 			echo '</div>';
 		}
 
-		if (null === $score) {
-			self::render_widget_upsell();
-		}
-
-		echo '</div></div>';
+		$last_poll = (int) Calmfox_Watch_Settings::get('last_poll_at');
+		echo '<p class="cw-widget-head">'.self::badge($summary['status']).' ';
+		echo $last_poll > 0
+			/* translators: %s: ile czasu temu */
+			? esc_html(sprintf(__('Ostatnie odpytanie monitoringu: %s temu.', 'calmfox-watch'), human_time_diff($last_poll)))
+			: esc_html__('Monitoring jeszcze nie odpytał endpointu — pierwsze sprawdzenie w ciągu kilku minut.', 'calmfox-watch');
+		echo '</p>';
 
 		// Dwa wyjścia i nic więcej: szczegóły sprawdzeń są na ekranie wtyczki, historia
 		// i incydenty w panelu. Kafelek ma do nich prowadzić, nie je zastępować.
@@ -433,7 +471,9 @@ final class Calmfox_Watch_Admin {
 		// Podpis przycisku jest STAŁY, a host siedzi w adresie i w tytule: „Panel localhost"
 		// na środowisku testowym czyta się jak awaria, a nie jak nazwa panelu.
 		echo '<a class="button button-primary" href="'.esc_url(Calmfox_Watch_Settings::panel_link()).'" title="'.esc_attr((string) wp_parse_url(Calmfox_Watch_Settings::panel_url(), PHP_URL_HOST)).'" target="_blank" rel="noopener">'.esc_html__('Panel Calmfox Watch', 'calmfox-watch').'</a></p>';
+		echo '</div>';
 
+		echo '</div>';
 		echo '</div>';
 	}
 
@@ -466,8 +506,10 @@ final class Calmfox_Watch_Admin {
 	 * nie udaje pomiaru — dlatego nie ma tu ani jednej liczby o stanie strony.
 	 */
 	private static function render_ghost_ring(): void {
+		// Wymiary w atrybutach SVG są zabezpieczeniem na wypadek, gdy arkusz nie dotrze
+		// (stara wersja w pamięci przeglądarki): bez nich rysunek rozlewa się na całą kartę.
 		echo '<div class="cw-ring">';
-		printf('<svg viewBox="0 0 %1$d %1$d" aria-hidden="true">', (int) Calmfox_Watch_Score_Ring::BOX);
+		printf('<svg viewBox="0 0 %1$d %1$d" width="140" height="140" aria-hidden="true">', (int) Calmfox_Watch_Score_Ring::BOX);
 		foreach (Calmfox_Watch_Score_Ring::placeholder() as $segment) {
 			printf(
 				'<path d="%s" fill="none" stroke="%s" stroke-width="%d" stroke-linecap="round" stroke-dasharray="2 7" />',
@@ -517,7 +559,7 @@ final class Calmfox_Watch_Admin {
 		foreach ($segments as $segment) {
 			$color = !empty($segment['measured']) ? (string) $segment['color'] : '#c3c4c7';
 			echo '<li><span class="cw-widget-dot" style="background: '.esc_attr($color).'"></span>';
-			echo esc_html((string) $segment['label']);
+			echo '<span class="cw-widget-area-name">'.esc_html((string) $segment['label']).'</span>';
 			echo ' <b>'.esc_html(!empty($segment['measured']) ? (string) $segment['score'] : '—').'</b></li>';
 		}
 		echo '</ul>';
@@ -647,9 +689,11 @@ final class Calmfox_Watch_Admin {
 			return;
 		}
 
+		// Wymiary w atrybutach SVG są zabezpieczeniem na wypadek, gdy arkusz nie dotrze
+		// (stara wersja w pamięci przeglądarki): bez nich rysunek rozlewa się na całą kartę.
 		echo '<div class="cw-ring">';
 		printf(
-			'<svg viewBox="0 0 %1$d %1$d" role="img" aria-label="%2$s">',
+			'<svg viewBox="0 0 %1$d %1$d" width="140" height="140" role="img" aria-label="%2$s">',
 			(int) Calmfox_Watch_Score_Ring::BOX,
 			/* translators: %s: ocena strony w skali 0-100 */
 			esc_attr(sprintf(__('Kondycja strony: %s na 100.', 'calmfox-watch'), $overall))
@@ -702,7 +746,11 @@ final class Calmfox_Watch_Admin {
 
 		echo '<div class="card cw-card cw-score">';
 		echo '<h2>'.esc_html__('Kondycja strony', 'calmfox-watch').'</h2>';
+		// Pierścień i legenda obok siebie, jak na kafelku pulpitu: pierścień jest skrótem,
+		// liczby obszarów obok niego mówią, skąd się wziął.
+		echo '<div class="cw-score-body">';
 		self::render_score_ring($score);
+		echo '<div class="cw-score-rest">';
 
 		$coverage = (int) ($score['coverage'] ?? 0);
 		$measured = 0;
@@ -730,7 +778,9 @@ final class Calmfox_Watch_Admin {
 		echo '<ul class="cw-score-areas">';
 		foreach ($areas as $area) {
 			$known = !empty($area['measured']) && empty($area['stale']);
-			echo '<li><span class="cw-score-area">'.esc_html((string) ($area['label'] ?? '')).'</span>';
+			$color = $known ? Calmfox_Watch_Score_Ring::color((string) ($area['area'] ?? '')) : '#c3c4c7';
+			echo '<li><span class="cw-score-dot" style="background: '.esc_attr($color).'"></span>';
+			echo '<span class="cw-score-area">'.esc_html((string) ($area['label'] ?? '')).'</span>';
 			echo '<span class="cw-score-points">'.($known ? esc_html((string) $area['score']) : esc_html__('nie mierzymy', 'calmfox-watch')).'</span>';
 			if (!$known && !empty($area['missingGroups'])) {
 				$unlocks = array();
@@ -746,6 +796,7 @@ final class Calmfox_Watch_Admin {
 			echo '</li>';
 		}
 		echo '</ul>';
+		echo '</div></div>';
 
 		echo '<p><a class="button" href="'.esc_url(Calmfox_Watch_Settings::panel_link()).'" target="_blank" rel="noopener">'.esc_html__('Zobacz, co zabiera punkty', 'calmfox-watch').'</a></p>';
 		echo '</div>';
