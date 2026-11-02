@@ -127,9 +127,12 @@ na multisite dotyczy całej sieci i tak jest opisany.
 
 Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy
 aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby
-zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek i stan
-automatycznych aktualizacji). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel
-mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło".
+zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek, stan
+automatycznych aktualizacji i spis rdzenia, wtyczek oraz motywów z wersjami). Nazwy
+aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została
+wyłączona, zamiast ogólnego „coś się zmieniło". Spis z wersjami służy do wykrywania
+znanych podatności. Jedzie tylko w dobowej sekcji bezpieczeństwa, a panel przyjmuje go
+wyłącznie z podpisanej odpowiedzi i nie pokazuje go na stronie statusu.
 Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy
 odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to
 jest. Żadnych treści, użytkowników ani haseł.

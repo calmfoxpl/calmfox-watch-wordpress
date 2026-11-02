@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Wtyczka łączy Twoją stronę z panelem Calmfox Watch (watch.calmfox.net):
 Własne usługi (RabbitMQ, kolejki, inne demony) dorzucisz filtrem `calmfox_watch_health_checks` — przykład w kodzie wtyczki.
 
 = Prywatność =
-Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek i stan automatycznych aktualizacji). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
+Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek, stan automatycznych aktualizacji i spis rdzenia, wtyczek oraz motywów z wersjami). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Spis z wersjami służy do wykrywania znanych podatności. Jedzie tylko w dobowej sekcji bezpieczeństwa, a panel przyjmuje go wyłącznie z podpisanej odpowiedzi i nie pokazuje go na stronie statusu. Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
 
 = Multisite =
 Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobno (własny sekret, własny adres, własna strona w panelu), a liczba kont z pełnymi uprawnieniami obejmuje też super-adminów sieci, bo mają dostęp do wszystkich podstron. Historia aktualizacji jest wspólna dla sieci, tak jak wspólne są wtyczki i motywy. Zalecamy aktywację sieciową: przy aktywacji tylko na wybranej podstronie historia zapisze wyłącznie te aktualizacje, które akurat poszły w jej kontekście. Rozmiar instalacji na multisite dotyczy całej sieci i tak jest opisany.
@@ -38,6 +38,9 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.12.0 =
+* Sekcja bezpieczeństwa wysyła spis rdzenia, wtyczek i motywów z wersjami, także wyłączonych. Panel porównuje go z bazą znanych podatności i mówi, do której wersji zaktualizować. Spis jedzie wyłącznie do panelu, tylko z podpisanej odpowiedzi.
 
 = 1.8.1 =
 * Parowanie kluczem z panelu działa znowu na stronach zakładanych od sierpnia. Klucz instalacji urósł po stronie huba z 16 do 32 znaków (128 bitów zamiast 64), a wtyczka wpuszczała nadal wyłącznie krótszy: świeżo dodana strona odbijała się od komunikatu „Token z panelu ma zły format", choć klucz z panelu był poprawny. Teraz wtyczka przyjmuje obie długości, dokładnie tak jak przyjmuje je hub, więc strony sprzed zmiany parują się dalej swoim krótszym kluczem.

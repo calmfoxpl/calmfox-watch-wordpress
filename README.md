@@ -132,9 +132,12 @@ whole network and is described that way.
 The plugin sends to Calmfox only: the site's domain, the e-mail address you enter
 (when activating an account) and the diagnostic data described above (service
 statuses, versions, numbers of pending updates, update history, names of active
-plugins and the state of automatic updates). The names of active plugins are needed
-so that the panel can say which plugin was deactivated instead of a generic
-"something changed". Administrator logins are not sent: the panel receives their
+plugins, the state of automatic updates and an inventory of core, plugins and themes
+with versions). The names of active plugins are needed so that the panel can say
+which plugin was deactivated instead of a generic "something changed". The inventory
+is used to detect known vulnerabilities. It travels only in the daily security section,
+and the panel accepts it only from a signed response and does not show it on the
+status page. Administrator logins are not sent: the panel receives their
 number and a one-way fingerprint of the set of accounts, which reveals a change in
 its composition but not who the people are. No content, no users, no passwords.
 

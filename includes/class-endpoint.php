@@ -64,12 +64,16 @@ final class Calmfox_Watch_Endpoint {
 			Calmfox_Watch_History::reconcile_snapshot(); // leczy dryf wersji sprzed zmian poza updaterem
 			$result  = Calmfox_Watch_Security::run();
 			$payload = array(
-				'schema'  => 1,
+				'schema'  => 2, // od schema 2 sekcja może nieść spis komponentów
 				'plugin'  => CALMFOX_WATCH_VERSION,
 				'status'  => $result['status'],
 				'checks'  => $result['checks'],
 				'history' => Calmfox_Watch_History::all(),
 			);
+			$inventory = Calmfox_Watch_Inventory::collect();
+			if (null !== $inventory) { // brak spisu to brak pola: pusta lista znaczyłaby „sprawdzone"
+				$payload['inventory'] = $inventory;
+			}
 			set_transient($transient, $payload, 10 * MINUTE_IN_SECONDS);
 		} else {
 			$result  = Calmfox_Watch_Checks::run();
