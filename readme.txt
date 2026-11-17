@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,9 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.12.1 =
+* Panel może poprosić o świeży odczyt sekcji bezpieczeństwa (przycisk „Sprawdź podatności teraz” przy karcie „Znane podatności”): wtyczka przelicza wtedy sekcję z pominięciem dziesięciominutowej pamięci podręcznej, najwyżej raz na minutę. Dzięki temu panel widzi nowe wersje zaraz po aktualizacji, a nie po kwadransie.
 
 = 1.12.0 =
 * Sekcja bezpieczeństwa wysyła spis rdzenia, wtyczek i motywów z wersjami, także wyłączonych. Panel porównuje go z bazą znanych podatności i mówi, do której wersji zaktualizować. Spis jedzie wyłącznie do panelu, tylko z podpisanej odpowiedzi.
