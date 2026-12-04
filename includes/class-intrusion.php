@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
  * Co liczymy: nieudane logowania (także przez XML-RPC i hasła aplikacji), ile RÓŻNYCH kont
  * próbowano (odcisk loginu, nie login), udane logowanie na konto, na które chwilę wcześniej
  * szła seria nieudanych, wywołania XML-RPC, odpowiedzi 404 i żądania o pliki-przynęty
- * (`/.env`, `/.git/config`, kopie `wp-config.php`).
+ * (`/.env`, `/.git/config`, kopie `wp-config.php`). XML-RPC liczymy jako żądania do xmlrpc.php.
  *
  * Czego NIE robimy: nie zapisujemy adresów IP, loginów ani ścieżek spoza listy przynęt,
  * nie blokujemy niczego (to robi Anti-Flood) i nie przesyłamy pojedynczych zdarzeń.
@@ -74,7 +74,10 @@ final class Calmfox_Watch_Intrusion {
 		add_action('wp_login_failed', array(__CLASS__, 'on_login_failed'), 10, 1);
 		add_action('application_password_failed_authentication', array(__CLASS__, 'on_app_password_failed'));
 		add_action('wp_login', array(__CLASS__, 'on_login'), 10, 1);
-		add_action('xmlrpc_call', array(__CLASS__, 'on_xmlrpc'));
+		// Nie `xmlrpc_call`: ta akcja odpala dopiero PO udanym uwierzytelnieniu, więc przy
+		// zgadywaniu haseł milczy. Liczymy każde żądanie do xmlrpc.php; nieudane logowania
+		// w środku (także setki w jednym system.multicall) i tak trafiają do wp_login_failed.
+		add_action('init', array(__CLASS__, 'on_init'), 0);
 		add_action('template_redirect', array(__CLASS__, 'on_template_redirect'), 0);
 		self::start();
 	}
@@ -125,6 +128,12 @@ final class Calmfox_Watch_Intrusion {
 		}
 		if ($fails >= self::FAILS_BEFORE_LOGIN) {
 			self::save(self::add($state, $hour, 'login_after_failures'));
+		}
+	}
+
+	public static function on_init(): void {
+		if (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) {
+			self::on_xmlrpc();
 		}
 	}
 
