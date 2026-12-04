@@ -23,6 +23,7 @@ require_once CALMFOX_WATCH_DIR.'includes/class-settings.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-checks.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-activity.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-modules.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-intrusion.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-front.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-footprint.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-security.php';
@@ -64,6 +65,7 @@ if (Calmfox_Watch_Settings::get('disallow_file_edit') && !defined('DISALLOW_FILE
 
 Calmfox_Watch_History::boot();
 Calmfox_Watch_Activity::boot();
+Calmfox_Watch_Intrusion::boot();
 Calmfox_Watch_Front::boot();
 Calmfox_Watch_Admin::boot();
 Calmfox_Watch_Updater::boot();

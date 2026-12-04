@@ -11,6 +11,7 @@ delete_option('calmfox_watch_versions');
 delete_option('calmfox_watch_activity');
 delete_option('calmfox_watch_front');
 delete_option('calmfox_watch_files_baseline');
+delete_option('calmfox_watch_intrusion');
 if (is_multisite()) {
     delete_site_option('calmfox_watch_history');
     delete_site_option('calmfox_watch_versions');

@@ -94,6 +94,11 @@ final class Calmfox_Watch_Endpoint {
 				// Procesy włączone przez klienta — z nich hub zakłada elementy obserwowane.
 				'processes' => Calmfox_Watch_Modules::processes(),
 			);
+			// Próby włamania (DEV-450): blok tylko przy włączonym module. Brak bloku znaczy
+			// „nie liczymy”, a nie „zero prób”.
+			if (in_array(Calmfox_Watch_Modules::INTRUSION, Calmfox_Watch_Modules::enabled(), true)) {
+				$payload['intrusion'] = Calmfox_Watch_Intrusion::payload_block();
+			}
 			set_transient($transient, $payload, MINUTE_IN_SECONDS);
 		}
 

@@ -261,6 +261,9 @@ final class Calmfox_Watch_Admin {
 		delete_transient(Calmfox_Watch_Endpoint::HEALTH_CACHE);
 
 		$after = Calmfox_Watch_Modules::enabled();
+		if (in_array(Calmfox_Watch_Modules::INTRUSION, $before, true) && !in_array(Calmfox_Watch_Modules::INTRUSION, $after, true)) {
+			Calmfox_Watch_Intrusion::forget(); // liczby z wyłączonego modułu nie mają komu służyć
+		}
 		if (array() === $after) {
 			// Zgłoszenia z wyłączonych modułów nie mają już komu służyć, a trzymanie
 			// treści błędów „na wszelki wypadek" byłoby zbieraniem danych bez powodu.
@@ -276,7 +279,7 @@ final class Calmfox_Watch_Admin {
 		}
 		self::finish('success', sprintf(
 			/* translators: %s: lista modułów */
-			__('Ochrona włączona: %s. Panel doda te elementy przy najbliższym sprawdzeniu, a pierwsze zgłoszenia pojawią się, gdy odwiedzający otworzą te strony.', 'calmfox-watch'),
+			__('Ochrona włączona: %s. Panel pokaże ją przy najbliższym sprawdzeniu, a pierwsze liczby pojawią się, gdy na stronę zajrzą odwiedzający.', 'calmfox-watch'),
 			implode(', ', $labels)));
 	}
 
@@ -974,11 +977,11 @@ final class Calmfox_Watch_Admin {
 		$paid  = Calmfox_Watch_Modules::plan_allows();
 		$block = Calmfox_Watch_Front::payload_block();
 
-		echo '<div class="card cw-card"><h2>'.esc_html__('Ochrona koszyka i formularzy', 'calmfox-watch').'</h2>';
-		echo '<p class="cw-detail">'.esc_html__('Po włączeniu modułu wtyczka wpina się w ten proces: mały skrypt zgłasza błędy JavaScript i nieudane żądania na jego stronach, a liczniki po stronie serwera pilnują, czy klienci naprawdę kupują i czy formularze wysyłają pocztę. W panelu proces staje się osobnym obserwowanym elementem, z własną historią i zdarzeniami. Nie zbieramy treści formularzy, danych osobowych ani ciasteczek.', 'calmfox-watch').'</p>';
+		echo '<div class="card cw-card"><h2>'.esc_html__('Moduły ochrony', 'calmfox-watch').'</h2>';
+		echo '<p class="cw-detail">'.esc_html__('Moduł włączasz świadomie, bo dopiero wtedy wtyczka wpina się w stronę. Przy koszyku i formularzach mały skrypt zgłasza błędy JavaScript, a liczniki po stronie serwera pilnują, czy klienci naprawdę kupują i czy formularze wysyłają pocztę; w panelu proces staje się osobnym obserwowanym elementem. Nie zbieramy treści formularzy, danych osobowych, ciasteczek ani adresów IP.', 'calmfox-watch').'</p>';
 
 		if (!$paid) {
-			echo '<p>'.esc_html__('Ochrona koszyka i formularzy wchodzi w pakiety płatne. W pakiecie Free pilnujemy dostępności strony i certyfikatu.', 'calmfox-watch').'</p>';
+			echo '<p>'.esc_html__('Moduły ochrony wchodzą w pakiety płatne. W pakiecie Free pilnujemy dostępności strony i certyfikatu.', 'calmfox-watch').'</p>';
 			echo '<p><a class="button button-primary" href="'.esc_url(Calmfox_Watch_Settings::panel_link('/app/plan')).'" target="_blank" rel="noopener">'.esc_html__('Zobacz pakiety', 'calmfox-watch').'</a></p></div>';
 
 			return;
@@ -1000,7 +1003,11 @@ final class Calmfox_Watch_Admin {
 		echo '<button type="submit" class="button button-primary">'.esc_html__('Zapisz moduły', 'calmfox-watch').'</button>';
 		echo '</form>';
 
-		if (array() === Calmfox_Watch_Modules::enabled()) {
+		$enabled = Calmfox_Watch_Modules::enabled();
+		if (in_array(Calmfox_Watch_Modules::INTRUSION, $enabled, true)) {
+			self::render_intrusion();
+		}
+		if (array() === array_diff($enabled, array(Calmfox_Watch_Modules::INTRUSION))) {
 			echo '</div>';
 
 			return;
@@ -1038,6 +1045,18 @@ final class Calmfox_Watch_Admin {
 			echo '</ul>';
 		}
 		echo '</div>';
+	}
+
+	/** Próby włamania: liczby z doby i to, czego moduł nie widzi. */
+	private static function render_intrusion(): void {
+		$check = Calmfox_Watch_Intrusion::check();
+		$day   = Calmfox_Watch_Intrusion::totals(24);
+		echo '<h3>'.esc_html__('Próby włamania', 'calmfox-watch').' '.self::badge((string) $check['status']).'</h3>';
+		echo '<p>'.esc_html((string) $check['detail']).'</p>';
+		/* translators: 1: nieudane logowania, 2: konta, 3: XML-RPC, 4: 404, 5: przynęty */
+		echo '<p class="cw-detail">'.esc_html(sprintf(__('Ostatnia doba: nieudane logowania %1$d (różnych kont: %2$d), XML-RPC %3$d, „nie znaleziono” %4$d, pliki-przynęty %5$d.', 'calmfox-watch'),
+			$day['login_failed'], $day['accounts'], $day['xmlrpc'], $day['not_found'], $day['bait'])).'</p>';
+		echo '<p class="cw-detail">'.esc_html__('Niczego nie blokujemy, tylko liczymy. Strony podawane z cache serwera (LiteSpeed, Varnish, CDN) nie docierają do WordPressa i nie są liczone.', 'calmfox-watch').'</p>';
 	}
 
 	/** @param array<int, array<string, mixed>> $entries */
