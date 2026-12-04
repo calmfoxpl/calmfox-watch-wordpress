@@ -69,6 +69,9 @@ final class Calmfox_Watch_Endpoint {
 				'status'  => $result['status'],
 				'checks'  => $result['checks'],
 				'history' => Calmfox_Watch_History::all(),
+				// Surowe liczby plików wykonywalnych (DEV-452): hub ocenia przyrost
+				// od WŁASNEGO punktu odniesienia, niezależnie od potwierdzeń w kokpicie.
+				'files'   => $result['files'],
 			);
 			$inventory = Calmfox_Watch_Inventory::collect();
 			if (null !== $inventory) { // brak spisu to brak pola: pusta lista znaczyłaby „sprawdzone"

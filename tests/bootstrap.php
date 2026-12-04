@@ -300,3 +300,5 @@ require_once __DIR__.'/../includes/class-agreements.php';
 require_once __DIR__.'/../includes/class-activity.php';
 require_once __DIR__.'/../includes/class-modules.php';
 require_once __DIR__.'/../includes/class-front.php';
+require_once __DIR__.'/../includes/class-checks.php';
+require_once __DIR__.'/../includes/class-footprint.php';
