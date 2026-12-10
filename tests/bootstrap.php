@@ -105,12 +105,16 @@ final class Calmfox_Watch_Test_State {
 	/** @var int */
 	public static $kses_calls = 0;
 
+	/** @var bool */
+	public static $is_404 = false;
+
 	public static function reset(): void {
 		self::$options           = array();
 		self::$transients        = array();
 		self::$user_locale       = 'pl_PL';
 		self::$textdomain_loaded = false;
 		self::$kses_calls        = 0;
+		self::$is_404            = false;
 	}
 }
 
@@ -236,6 +240,10 @@ function _n(string $single, string $plural, int $number, string $domain = 'defau
 	return 1 === $number ? $single : $plural;
 }
 
+function is_404(): bool {
+	return Calmfox_Watch_Test_State::$is_404;
+}
+
 function wp_date(string $format, int $timestamp): string {
 	return gmdate($format, $timestamp);
 }
@@ -299,4 +307,7 @@ require_once __DIR__.'/../includes/class-hub.php';
 require_once __DIR__.'/../includes/class-agreements.php';
 require_once __DIR__.'/../includes/class-activity.php';
 require_once __DIR__.'/../includes/class-modules.php';
+require_once __DIR__.'/../includes/class-intrusion.php';
 require_once __DIR__.'/../includes/class-front.php';
+require_once __DIR__.'/../includes/class-checks.php';
+require_once __DIR__.'/../includes/class-footprint.php';

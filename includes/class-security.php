@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
  */
 final class Calmfox_Watch_Security {
 
-	/** @return array{status: string, checks: array<int, array<string, mixed>>} */
+	/** @return array{status: string, checks: array<int, array<string, mixed>>, files: array<string, mixed>} */
 	public static function run(): array {
 		if (!function_exists('get_plugins')) {
 			require_once ABSPATH.'wp-admin/includes/plugin.php';
@@ -30,13 +30,28 @@ final class Calmfox_Watch_Security {
 			self::check_auto_updates(),
 			self::check_pending_updates(),
 			self::check_table_prefix(),
+			self::check_privileged(),
 		);
+		// Pliki (DEV-452, DEV-459): checki i surowe liczby dla huba z jednego przeglądu.
+		$files  = Calmfox_Watch_Footprint::file_checks();
+		$checks = array_merge($checks, $files['checks']);
 		$checks = Calmfox_Watch_Checks::normalize(array_values(array_filter($checks)));
 
 		return array(
 			'status' => Calmfox_Watch_Checks::aggregate($checks),
 			'checks' => $checks,
+			'files'  => $files['files'],
 		);
+	}
+
+	/** Role i konta z uprawnieniami administratora, choć nie są administratorami. */
+	private static function check_privileged() {
+		$signals = Calmfox_Watch_Footprint::signals();
+		if (!isset($signals['privileged'])) {
+			return null; // nie udało się odczytać: brak checku, nie „ok”
+		}
+
+		return Calmfox_Watch_Footprint::privileged_check($signals['privileged']['roles'], (int) $signals['privileged']['direct']);
 	}
 
 	private static function check_admins(): array {

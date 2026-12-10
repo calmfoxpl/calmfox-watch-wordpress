@@ -28,6 +28,16 @@ final class Calmfox_Watch_Repairs {
 				'label' => __('Wyłącz XML-RPC', 'calmfox-watch'),
 				'note'  => __('Wyłączymy XML-RPC filtrem wtyczki (bez edycji plików). Jeśli korzystasz z aplikacji mobilnej WordPressa albo Jetpacka, zostaw włączone.', 'calmfox-watch'),
 			),
+			// Potwierdzenie, nie naprawa: pliki zostają, zmienia się tylko punkt odniesienia
+			// wtyczki. Hub ocenia przyrost po swojemu, więc kliknięcie nie gasi jego alarmu.
+			'uploads_php' => array(
+				'label' => __('Uznaj obecne pliki za znane', 'calmfox-watch'),
+				'note'  => __('Niczego nie usuwamy. Kliknij tylko wtedy, gdy wiesz, skąd te pliki się wzięły. Alarm w panelu Calmfox zostaje do zamknięcia tam.', 'calmfox-watch'),
+			),
+			'root_php' => array(
+				'label' => __('Uznaj obecne pliki za znane', 'calmfox-watch'),
+				'note'  => __('Niczego nie usuwamy. Kliknij tylko wtedy, gdy wiesz, skąd te pliki się wzięły.', 'calmfox-watch'),
+			),
 			'file_editor' => array(
 				'label' => __('Wyłącz edytor plików', 'calmfox-watch'),
 				'note'  => __('Zablokujemy edytor wtyczek i motywów w kokpicie (DISALLOW_FILE_EDIT). Przejęte konto admina nie wgra już własnego kodu PHP.', 'calmfox-watch'),
@@ -54,6 +64,9 @@ final class Calmfox_Watch_Repairs {
 				Calmfox_Watch_Settings::update(array('disable_xmlrpc' => true));
 
 				return array('ok' => true, 'message' => __('XML-RPC wyłączone. Możesz to cofnąć w każdej chwili — ustawienie trzyma wtyczka, nie pliki strony.', 'calmfox-watch'));
+			case 'uploads_php':
+			case 'root_php':
+				return Calmfox_Watch_Footprint::accept($check_id);
 			case 'file_editor':
 				Calmfox_Watch_Settings::update(array('disallow_file_edit' => true));
 

@@ -106,7 +106,7 @@ final class Calmfox_Watch_Checks {
 
 		$plugins = self::plugin_signals();
 
-		return array_merge(array(
+		return array_merge(Calmfox_Watch_Footprint::signals(), array(
 			'adminCount'        => count($admins) + count($supers),
 			// Sól z sekretu instalacji: odcisk jest bezużyteczny poza tą stroną.
 			'adminsFingerprint' => substr(hash_hmac('sha256', implode('|', $parts), (string) Calmfox_Watch_Settings::get('secret')), 0, 32),

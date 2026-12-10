@@ -22,25 +22,36 @@ final class Calmfox_Watch_Modules {
 	/** Identyfikator modułu = identyfikator checku = identyfikator procesu w hubie. */
 	const CART  = 'cart';
 	const FORMS = 'forms';
+	/** Próby włamania (DEV-450): liczniki po stronie serwera, bez skryptu i bez procesu w hubie. */
+	const INTRUSION = 'intrusion';
 
 	/** Strony, z których moduł przyjmuje zgłoszenia z przeglądarek. */
 	const PAGES = array(
 		self::CART  => array('cart', 'checkout', 'product'),
 		self::FORMS => array('form'),
+		self::INTRUSION => array(),
 	);
 
 	/** @return array<int, string> wszystkie moduły, także niedostępne na tej stronie */
 	public static function all(): array {
-		return array(self::CART, self::FORMS);
+		return array(self::CART, self::FORMS, self::INTRUSION);
 	}
 
 	public static function label(string $module): string {
+		if (self::INTRUSION === $module) {
+			return __('Próby włamania', 'calmfox-watch');
+		}
+
 		return self::CART === $module
 			? __('Koszyk i zamówienie', 'calmfox-watch')
 			: __('Formularze', 'calmfox-watch');
 	}
 
 	public static function description(string $module): string {
+		if (self::INTRUSION === $module) {
+			return __('Liczymy nieudane logowania, ile różnych kont próbowano, udane logowanie po serii nieudanych, wywołania XML-RPC, odpowiedzi 404 i żądania o pliki z hasłami. Panel dostaje same liczby, bez adresów IP i loginów. Niczego nie blokujemy.', 'calmfox-watch');
+		}
+
 		return self::CART === $module
 			? __('Pilnujemy ścieżki zakupowej: błędy skryptów na stronie produktu, koszyka i zamówienia, dodania do koszyka, zamówienia i nieudane płatności. Zepsuty koszyk przy działającej stronie otwiera zdarzenie w panelu.', 'calmfox-watch')
 			: __('Pilnujemy formularzy: błędy skryptów na stronach z formularzem, przyjęte zgłoszenia i wysyłkę poczty. Formularz, który przyjmuje zgłoszenie i nie wysyła maila, z zewnątrz wygląda na działający.', 'calmfox-watch');
@@ -48,6 +59,10 @@ final class Calmfox_Watch_Modules {
 
 	/** Czy ten moduł ma na tej stronie co pilnować. */
 	public static function available(string $module): bool {
+		if (self::INTRUSION === $module) {
+			return true; // logowanie i 404 ma każda strona
+		}
+
 		return self::CART === $module ? Calmfox_Watch_Activity::has_shop() : Calmfox_Watch_Activity::has_forms();
 	}
 
@@ -105,6 +120,11 @@ final class Calmfox_Watch_Modules {
 	public static function processes(): array {
 		$out = array();
 		foreach (self::enabled() as $module) {
+			// Próba włamania mówi o atakującym, nie o działaniu strony: hub ocenia ją
+			// własnym strażnikiem jako „podatność”, a proces dałby „błąd krytyczny”.
+			if (self::INTRUSION === $module) {
+				continue;
+			}
 			$out[] = array(
 				'id'    => $module,
 				'label' => self::label($module),
@@ -125,6 +145,10 @@ final class Calmfox_Watch_Modules {
 	public static function checks(): array {
 		$checks = array();
 		foreach (self::enabled() as $module) {
+			if (self::INTRUSION === $module) {
+				$checks[] = Calmfox_Watch_Intrusion::check();
+				continue;
+			}
 			$reasons = self::reasons($module);
 			$check   = array('id' => $module, 'label' => self::label($module));
 			if (array() === $reasons) {
