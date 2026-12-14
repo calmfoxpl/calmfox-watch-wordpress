@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 
 /**
- * Moduły ochrony: koszyk i formularze. Klient włącza je świadomie, bo dopiero
+ * Moduły ochrony: koszyk, formularze i komentarze. Klient włącza je świadomie, bo dopiero
  * wtedy wtyczka wpina się w proces strony, a panel zaczyna go pilnować jako
  * osobny element (WTYCZKI.md, rozdz. 2a).
  *
@@ -22,39 +22,66 @@ final class Calmfox_Watch_Modules {
 	/** Identyfikator modułu = identyfikator checku = identyfikator procesu w hubie. */
 	const CART  = 'cart';
 	const FORMS = 'forms';
+	const COMMENTS = 'comments';
 
-	/** Strony, z których moduł przyjmuje zgłoszenia z przeglądarek. */
+	/**
+	 * Strony, z których moduł przyjmuje zgłoszenia z przeglądarek. Komentarze nie mają
+	 * skryptu na froncie: liczy je serwer w chwili zapisu.
+	 */
 	const PAGES = array(
-		self::CART  => array('cart', 'checkout', 'product'),
-		self::FORMS => array('form'),
+		self::CART     => array('cart', 'checkout', 'product'),
+		self::FORMS    => array('form'),
+		self::COMMENTS => array(),
 	);
 
 	/** @return array<int, string> wszystkie moduły, także niedostępne na tej stronie */
 	public static function all(): array {
-		return array(self::CART, self::FORMS);
+		return array(self::CART, self::FORMS, self::COMMENTS);
 	}
 
 	public static function label(string $module): string {
-		return self::CART === $module
-			? __('Koszyk i zamówienie', 'calmfox-watch')
-			: __('Formularze', 'calmfox-watch');
+		switch ($module) {
+			case self::CART:
+				return __('Koszyk i zamówienie', 'calmfox-watch');
+			case self::FORMS:
+				return __('Formularze', 'calmfox-watch');
+			default:
+				return __('Komentarze', 'calmfox-watch');
+		}
 	}
 
 	public static function description(string $module): string {
-		return self::CART === $module
-			? __('Pilnujemy ścieżki zakupowej: błędy skryptów na stronie produktu, koszyka i zamówienia, dodania do koszyka, zamówienia i nieudane płatności. Zepsuty koszyk przy działającej stronie otwiera zdarzenie w panelu.', 'calmfox-watch')
-			: __('Pilnujemy formularzy: błędy skryptów na stronach z formularzem, przyjęte zgłoszenia i wysyłkę poczty. Formularz, który przyjmuje zgłoszenie i nie wysyła maila, z zewnątrz wygląda na działający.', 'calmfox-watch');
+		switch ($module) {
+			case self::CART:
+				return __('Pilnujemy ścieżki zakupowej: błędy skryptów na stronie produktu, koszyka i zamówienia, dodania do koszyka, zamówienia i nieudane płatności. Zepsuty koszyk przy działającej stronie otwiera zdarzenie w panelu.', 'calmfox-watch');
+			case self::FORMS:
+				return __('Pilnujemy formularzy: błędy skryptów na stronach z formularzem, przyjęte zgłoszenia i wysyłkę poczty. Formularz, który przyjmuje zgłoszenie i nie wysyła maila, z zewnątrz wygląda na działający.', 'calmfox-watch');
+			default:
+				return __('Liczba nowych komentarzy z podziałem na opublikowane, oczekujące na moderację i oznaczone jako spam, porównywana ze zwykłym poziomem strony. Nadmierny przyrost, typowy dla zalewu spamu, otwiera zdarzenie w panelu.', 'calmfox-watch');
+		}
 	}
 
 	/** Czy ten moduł ma na tej stronie co pilnować. */
 	public static function available(string $module): bool {
-		return self::CART === $module ? Calmfox_Watch_Activity::has_shop() : Calmfox_Watch_Activity::has_forms();
+		switch ($module) {
+			case self::CART:
+				return Calmfox_Watch_Activity::has_shop();
+			case self::FORMS:
+				return Calmfox_Watch_Activity::has_forms();
+			default:
+				return Calmfox_Watch_Activity::has_comments();
+		}
 	}
 
 	public static function why_unavailable(string $module): string {
-		return self::CART === $module
-			? __('Ten moduł pilnuje sklepu WooCommerce, a nie znaleźliśmy go na tej stronie.', 'calmfox-watch')
-			: __('Nie znaleźliśmy na tej stronie znanego nam systemu formularzy (Contact Form 7, Gravity Forms, WPForms, Elementor Pro, Fluent Forms, Formidable).', 'calmfox-watch');
+		switch ($module) {
+			case self::CART:
+				return __('Ten moduł pilnuje sklepu WooCommerce, a nie znaleźliśmy go na tej stronie.', 'calmfox-watch');
+			case self::FORMS:
+				return __('Nie znaleźliśmy na tej stronie znanego nam systemu formularzy (Contact Form 7, Gravity Forms, WPForms, Elementor Pro, Fluent Forms, Formidable).', 'calmfox-watch');
+			default:
+				return __('Komentarze są na tej stronie wyłączone i nie ma w niej żadnych komentarzy.', 'calmfox-watch');
+		}
 	}
 
 	/** Czy klient ma pakiet płatny. Pusta nazwa = parowanie sprzed tej wersji, patrz nagłówek klasy. */
@@ -154,6 +181,9 @@ final class Calmfox_Watch_Modules {
 	 * @return array<int, array{detail: string, fix: string}>
 	 */
 	public static function reasons(string $module): array {
+		if (self::COMMENTS === $module) {
+			return Calmfox_Watch_Activity::comment_reasons();
+		}
 		$front = Calmfox_Watch_Front::errors_reason(self::PAGES[$module]);
 		$rest  = self::CART === $module ? Calmfox_Watch_Activity::shop_reasons() : Calmfox_Watch_Activity::form_reasons();
 
@@ -161,7 +191,14 @@ final class Calmfox_Watch_Modules {
 	}
 
 	private static function summary(string $module): string {
-		return self::CART === $module ? Calmfox_Watch_Activity::shop_summary() : Calmfox_Watch_Activity::form_summary();
+		switch ($module) {
+			case self::CART:
+				return Calmfox_Watch_Activity::shop_summary();
+			case self::FORMS:
+				return Calmfox_Watch_Activity::form_summary();
+			default:
+				return Calmfox_Watch_Activity::comment_summary();
+		}
 	}
 
 	private static function url(string $module): string {

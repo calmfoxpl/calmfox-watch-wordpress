@@ -37,7 +37,19 @@ final class Calmfox_Watch_Activity {
 	const MIN_EXPECTED_FORMS  = 4.0;
 	const MIN_FAILED_ORDERS   = 3;
 
-	const METRICS = array('cart', 'order', 'order_failed', 'checkout_error', 'form', 'form_failed');
+	/**
+	 * Komentarze: przyrost od tylu na dobę i tyle razy powyżej zwykłego poziomu jest
+	 * nadmierny. Bez historii porównawczej rozstrzyga sam sufit dobowy, bo zalew
+	 * spamu potrafi zacząć się w dniu włączenia modułu.
+	 */
+	const MIN_COMMENT_SURGE   = 30;
+	const COMMENT_SURGE_RATIO = 5.0;
+	const COMMENT_FLOOD       = 200;
+
+	/** Rodzaje komentarzy liczone jako komentarze. Notatki redakcji i zamówień to nie ruch z zewnątrz. */
+	const COMMENT_TYPES = array('', 'comment', 'pingback', 'trackback', 'review');
+
+	const METRICS = array('cart', 'order', 'order_failed', 'checkout_error', 'form', 'form_failed', 'comment', 'comment_pending', 'comment_spam');
 
 	/** @var callable|null Zegar podmieniany w testach. */
 	public static $clock = null;
@@ -55,6 +67,9 @@ final class Calmfox_Watch_Activity {
 		}
 		if (in_array('forms', $modules, true)) {
 			self::boot_forms();
+		}
+		if (in_array('comments', $modules, true)) {
+			add_action('wp_insert_comment', array(__CLASS__, 'on_comment'), 10, 2);
 		}
 	}
 
@@ -106,6 +121,27 @@ final class Calmfox_Watch_Activity {
 		}
 	}
 
+	/**
+	 * Każdy zapisany komentarz, z podziałem na stan w chwili zapisu. Filtr antyspamowy
+	 * (Akismet i podobne) rozstrzyga przed zapisem, więc spam jest tu już oznaczony.
+	 *
+	 * @param mixed $id
+	 * @param mixed $comment WP_Comment
+	 */
+	public static function on_comment($id = 0, $comment = null): void {
+		if (!is_object($comment) || !in_array((string) ($comment->comment_type ?? ''), self::COMMENT_TYPES, true)) {
+			return;
+		}
+		$approved = (string) ($comment->comment_approved ?? '');
+		$metrics  = array('comment');
+		if ('spam' === $approved) {
+			$metrics[] = 'comment_spam';
+		} elseif ('0' === $approved) {
+			$metrics[] = 'comment_pending';
+		}
+		self::bump_all($metrics);
+	}
+
 	public static function on_form(): void {
 		self::bump('form');
 	}
@@ -130,7 +166,13 @@ final class Calmfox_Watch_Activity {
 	}
 
 	public static function bump(string $metric): void {
-		if (!in_array($metric, self::METRICS, true)) {
+		self::bump_all(array($metric));
+	}
+
+	/** @param array<int, string> $metrics kilka liczników jednym zapisem opcji */
+	public static function bump_all(array $metrics): void {
+		$metrics = array_values(array_intersect($metrics, self::METRICS));
+		if (array() === $metrics) {
 			return;
 		}
 		$state = self::state();
@@ -138,7 +180,9 @@ final class Calmfox_Watch_Activity {
 		if (!isset($state['hours'][$hour])) {
 			$state['hours'][$hour] = array();
 		}
-		$state['hours'][$hour][$metric] = (int) ($state['hours'][$hour][$metric] ?? 0) + 1;
+		foreach ($metrics as $metric) {
+			$state['hours'][$hour][$metric] = (int) ($state['hours'][$hour][$metric] ?? 0) + 1;
+		}
 		self::save($state);
 	}
 
@@ -250,6 +294,55 @@ final class Calmfox_Watch_Activity {
 	}
 
 	/**
+	 * Nadmierny przyrost komentarzy: zalew spamu, nieraz z tych samych sieci, które
+	 * w tym czasie próbują haseł. Liczy się każdy zapisany komentarz, także
+	 * odrzucony jako spam: filtr chroni treść strony, ale sam napływ jest sygnałem
+	 * ataku i obciąża bazę.
+	 *
+	 * @return array<int, array{detail: string, fix: string}>
+	 */
+	public static function comment_reasons(): array {
+		$day   = (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS);
+		$total = self::sum('comment', $day);
+		if ($total < self::MIN_COMMENT_SURGE) {
+			return array();
+		}
+
+		$usual = self::has_baseline() ? self::usual_daily('comment') : null;
+		$surge = null !== $usual && $total >= self::COMMENT_SURGE_RATIO * max($usual, 1.0);
+		if (!$surge && $total < self::COMMENT_FLOOD) {
+			return array();
+		}
+
+		$spam      = self::sum('comment_spam', $day);
+		$pending   = self::sum('comment_pending', $day);
+		$published = max(0, $total - $spam - $pending);
+
+		$detail = null !== $usual
+			/* translators: 1: komentarze z doby, 2: zwykła liczba dzienna */
+			? sprintf(__('Wykryto nadmierny przyrost komentarzy: %1$d w ciągu doby, przy zwykłym poziomie około %2$d dziennie.', 'calmfox-watch'), $total, (int) round($usual))
+			/* translators: %d: komentarze z doby */
+			: sprintf(__('Wykryto nadmierny przyrost komentarzy: %d w ciągu doby.', 'calmfox-watch'), $total);
+		/* translators: 1: spam, 2: oczekujące, 3: opublikowane */
+		$detail .= ' '.sprintf(__('Oznaczone jako spam: %1$d, oczekujące na moderację: %2$d, opublikowane: %3$d.', 'calmfox-watch'), $spam, $pending, $published);
+
+		$fix = $published > 0
+			? __('Należy przejrzeć komentarze opublikowane w ostatniej dobie, włączyć moderację lub filtr antyspamowy i rozważyć zamknięcie komentarzy pod starszymi wpisami.', 'calmfox-watch')
+			: __('Należy zweryfikować, czy filtr antyspamowy obejmuje cały napływ, i rozważyć zamknięcie komentarzy pod starszymi wpisami.', 'calmfox-watch');
+
+		return array(array('detail' => $detail, 'fix' => $fix));
+	}
+
+	/** Zdanie o zwykłym ruchu do opisu modułu komentarzy. */
+	public static function comment_summary(): string {
+		$day = (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS);
+
+		/* translators: 1: komentarze, 2: spam */
+		return sprintf(__('Ostatnia doba: %1$d komentarzy, w tym %2$d oznaczonych jako spam.', 'calmfox-watch'),
+			self::sum('comment', $day), self::sum('comment_spam', $day));
+	}
+
+	/**
 	 * Podsumowanie ostatniej doby do bloku `front` w payloadzie: liczby,
 	 * które hub dopisuje do opisu zdarzenia.
 	 *
@@ -268,7 +361,12 @@ final class Calmfox_Watch_Activity {
 			'forms'          => self::sum('form', $hours),
 			'formsFailed'    => self::sum('form_failed', $hours),
 			'mailFailedAt'   => (int) ($state['mail']['fail_at'] ?? 0) > 0 ? gmdate('c', (int) $state['mail']['fail_at']) : null,
-		);
+		) + (in_array(Calmfox_Watch_Modules::COMMENTS, Calmfox_Watch_Modules::enabled(), true) ? array(
+			// Tylko przy włączonym module: brak pól znaczy w hubie „nie liczymy”, a zero — „zero komentarzy”.
+			'comments'        => self::sum('comment', $hours),
+			'commentsPending' => self::sum('comment_pending', $hours),
+			'commentsSpam'    => self::sum('comment_spam', $hours),
+		) : array());
 	}
 
 	/**
@@ -343,6 +441,22 @@ final class Calmfox_Watch_Activity {
 	public static function has_forms(): bool {
 		return defined('WPCF7_VERSION') || class_exists('GFForms') || function_exists('wpforms')
 			|| defined('ELEMENTOR_PRO_VERSION') || defined('FLUENTFORM') || class_exists('FrmAppHelper');
+	}
+
+	/**
+	 * Komentarze mają sens tam, gdzie nowe wpisy je przyjmują albo gdzie już jakieś są:
+	 * spam trafia też pod stare wpisy z otwartymi komentarzami.
+	 */
+	public static function has_comments(): bool {
+		if ('open' === get_option('default_comment_status')) {
+			return true;
+		}
+		if (!function_exists('wp_count_comments')) {
+			return false;
+		}
+		$counts = wp_count_comments();
+
+		return is_object($counts) && (int) ($counts->total_comments ?? 0) > 0;
 	}
 
 	// ── Przechowywanie ──────────────────────────────────────────────────

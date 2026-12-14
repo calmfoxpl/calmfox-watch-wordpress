@@ -247,7 +247,7 @@ final class Calmfox_Watch_Admin {
 			: __('Wyczyszczone — wróciliśmy do informowania, że limit konta nie jest znany.', 'calmfox-watch'));
 	}
 
-	/** Moduły ochrony: koszyk i formularze. Decyzja klienta, domyślnie żaden. */
+	/** Moduły ochrony: koszyk, formularze i komentarze. Decyzja klienta, domyślnie żaden. */
 	public static function handle_modules(): void {
 		self::guard('calmfox_watch_modules');
 
@@ -974,11 +974,11 @@ final class Calmfox_Watch_Admin {
 		$paid  = Calmfox_Watch_Modules::plan_allows();
 		$block = Calmfox_Watch_Front::payload_block();
 
-		echo '<div class="card cw-card"><h2>'.esc_html__('Ochrona koszyka i formularzy', 'calmfox-watch').'</h2>';
-		echo '<p class="cw-detail">'.esc_html__('Po włączeniu modułu wtyczka wpina się w ten proces: mały skrypt zgłasza błędy JavaScript i nieudane żądania na jego stronach, a liczniki po stronie serwera pilnują, czy klienci naprawdę kupują i czy formularze wysyłają pocztę. W panelu proces staje się osobnym obserwowanym elementem, z własną historią i zdarzeniami. Nie zbieramy treści formularzy, danych osobowych ani ciasteczek.', 'calmfox-watch').'</p>';
+		echo '<div class="card cw-card"><h2>'.esc_html__('Moduły ochrony', 'calmfox-watch').'</h2>';
+		echo '<p class="cw-detail">'.esc_html__('Po włączeniu modułu wtyczka wpina się w ten proces: mały skrypt zgłasza błędy JavaScript i nieudane żądania na jego stronach, a liczniki po stronie serwera pilnują, czy klienci naprawdę kupują, czy formularze wysyłają pocztę i czy liczba komentarzy nie rośnie nadmiernie. W panelu proces staje się osobnym obserwowanym elementem, z własną historią i zdarzeniami. Treść formularzy i komentarzy, dane osobowe ani ciasteczka nie są zbierane.', 'calmfox-watch').'</p>';
 
 		if (!$paid) {
-			echo '<p>'.esc_html__('Ochrona koszyka i formularzy wchodzi w pakiety płatne. W pakiecie Free pilnujemy dostępności strony i certyfikatu.', 'calmfox-watch').'</p>';
+			echo '<p>'.esc_html__('Moduły ochrony wchodzą w pakiety płatne. W pakiecie Free pilnujemy dostępności strony i certyfikatu.', 'calmfox-watch').'</p>';
 			echo '<p><a class="button button-primary" href="'.esc_url(Calmfox_Watch_Settings::panel_link('/app/plan')).'" target="_blank" rel="noopener">'.esc_html__('Zobacz pakiety', 'calmfox-watch').'</a></p></div>';
 
 			return;
@@ -1011,6 +1011,11 @@ final class Calmfox_Watch_Admin {
 		/* translators: 1: dodania do koszyka, 2: zamówienia, 3: formularze */
 		echo esc_html(sprintf(__('Ostatnia doba: %1$d dodań do koszyka, %2$d zamówień, %3$d wysłanych formularzy.', 'calmfox-watch'),
 			(int) $activity['cart'], (int) $activity['orders'], (int) $activity['forms']));
+		if (isset($activity['comments'])) {
+			/* translators: 1: komentarze, 2: oczekujące, 3: spam */
+			echo ' '.esc_html(sprintf(__('Komentarze: %1$d, w tym oczekujące na moderację: %2$d, spam: %3$d.', 'calmfox-watch'),
+				(int) $activity['comments'], (int) $activity['commentsPending'], (int) $activity['commentsSpam']));
+		}
 		echo '</p>';
 
 		if (array() !== $block['errors']) {
