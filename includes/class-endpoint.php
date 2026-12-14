@@ -13,6 +13,16 @@ final class Calmfox_Watch_Endpoint {
 	const HEALTH_CACHE   = 'calmfox_watch_health_payload';
 	const SECURITY_CACHE = 'calmfox_watch_security_payload';
 
+	/**
+	 * Blokada świeżego odczytu sekcji `security` (`fresh=1`). Hub prosi o niego, gdy klient
+	 * kliknie w panelu „Sprawdź podatności teraz” — zwykle zaraz po aktualizacji, kiedy wynik
+	 * z pamięci podręcznej mówiłby jeszcze o starych wersjach. Sekcja jest ciężka (checki,
+	 * historia, spis komponentów), więc pełny przebieg poza pamięcią podręczną wolno zrobić
+	 * najwyżej raz na FRESH_INTERVAL; kolejne prośby w tym oknie dostają ostatni wynik.
+	 */
+	const FRESH_LOCK     = 'calmfox_watch_security_fresh_lock';
+	const FRESH_INTERVAL = MINUTE_IN_SECONDS;
+
 	public static function register_routes(): void {
 		register_rest_route('calmfox/v1', '/health', array(
 			'methods'             => 'GET',
@@ -33,7 +43,12 @@ final class Calmfox_Watch_Endpoint {
 		Calmfox_Watch_Settings::touch_last_poll();
 
 		$section = 'security' === (string) $request->get_param('section') ? 'security' : 'health';
-		$payload = self::payload($section);
+		// Świeży odczyt tylko dla sekcji `security` i tylko w żądaniu z nonce'em: odpowiedź
+		// bez podpisu i tak nie zmieni u huba spisu komponentów, więc nie ma po co dla niej
+		// przeliczać sekcji. Klucz sprawdzony wyżej, a blokada pilnuje częstotliwości.
+		$fresh   = 'security' === $section && '1' === (string) $request->get_param('fresh')
+			&& '' !== $proofNonce && self::claim_fresh_read();
+		$payload = self::payload($section, $fresh);
 
 		// Echo nonce'a parowania czytamy na żywo (poza cache), inaczej challenge
 		// mógłby dostać payload sprzed wygenerowania nonce'a.
@@ -43,6 +58,19 @@ final class Calmfox_Watch_Endpoint {
 		}
 
 		return self::respond($payload, 'fail' === $payload['status'] ? 503 : 200, $proofNonce);
+	}
+
+	/**
+	 * Czy wolno teraz przeliczyć sekcję `security` poza pamięcią podręczną. Zajmuje okno
+	 * od razu, więc dwa równoległe żądania nie przeliczą jej dwa razy.
+	 */
+	public static function claim_fresh_read(): bool {
+		if (false !== get_transient(self::FRESH_LOCK)) {
+			return false;
+		}
+		set_transient(self::FRESH_LOCK, time(), self::FRESH_INTERVAL);
+
+		return true;
 	}
 
 	/**
@@ -66,6 +94,9 @@ final class Calmfox_Watch_Endpoint {
 			$payload = array(
 				'schema'  => 2, // od schema 2 sekcja może nieść spis komponentów
 				'plugin'  => CALMFOX_WATCH_VERSION,
+				// Kiedy sekcja była naprawdę przeliczona: z nim hub odróżnia świeży odczyt
+				// od wyniku z pamięci podręcznej (i mówi klientowi, który dostał).
+				'builtAt' => gmdate('c'),
 				'status'  => $result['status'],
 				'checks'  => $result['checks'],
 				'history' => Calmfox_Watch_History::all(),
