@@ -1015,6 +1015,10 @@ final class Calmfox_Watch_Admin {
 			/* translators: 1: komentarze, 2: oczekujące, 3: spam */
 			echo ' '.esc_html(sprintf(__('Komentarze: %1$d, w tym oczekujące na moderację: %2$d, spam: %3$d.', 'calmfox-watch'),
 				(int) $activity['comments'], (int) $activity['commentsPending'], (int) $activity['commentsSpam']));
+			$unused = Calmfox_Watch_Activity::comments_unused();
+			if (null !== $unused) {
+				echo '</p><p class="cw-detail">'.esc_html($unused['detail'].' '.$unused['fix']);
+			}
 		}
 		echo '</p>';
 

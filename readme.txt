@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.13.0
+Stable tag: 1.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,9 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.13.1 =
+* Moduł „Komentarze” rozpoznaje komentarze nieużywane: gdy od co najmniej trzech dni (najwyżej tygodnia) nie dodano żadnego komentarza poza spamem, panel i ekran wtyczki zalecają wyłączenie komentarzy w WordPressie (Ustawienia → Dyskusja). Otwarte komentarze bez czytelników są wyłącznie kanałem spamu.
 
 = 1.13.0 =
 * Moduł „Komentarze”: liczniki nowych komentarzy z podziałem na opublikowane, oczekujące na moderację i oznaczone jako spam. Przyrost co najmniej pięciokrotnie powyżej zwykłego poziomu z ostatniego tygodnia (od 30 komentarzy na dobę) albo ponad 200 komentarzy na dobę bez historii porównawczej otwiera zdarzenie w panelu. Opis zdarzenia podaje podział na spam, moderację i komentarze opublikowane.
