@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,12 +18,13 @@ Wtyczka łączy Twoją stronę z panelem Calmfox Watch (watch.calmfox.net):
 * **Higiena bezpieczeństwa** — proste, uczciwe sprawdzenia konfiguracji (sole, edytor plików, XML-RPC, uprawnienia plików, wersja PHP, zaległe aktualizacje). To NIE jest audyt bezpieczeństwa ani skaner malware.
 * **Historia aktualizacji** — każda aktualizacja core/wtyczek/motywów z wersją przed i po, zbierana od instalacji wtyczki. W panelu spina się z osią incydentów („co się zmieniło przed awarią").
 * **Ochrona koszyka i formularzy** (moduły do włączenia, pakiety płatne): po włączeniu modułu wtyczka wpina się w ten proces. Mały skrypt zgłasza błędy JavaScript i nieudane żądania na jego stronach, a liczniki po stronie serwera pilnują, czy klienci dodają do koszyka, składają zamówienia i czy formularze wysyłają pocztę. W panelu proces staje się osobnym obserwowanym elementem: zepsuty koszyk przy działającej stronie otwiera zdarzenie z nazwą błędu i skryptu, który pojawił się niedawno.
+* **Komentarze** (moduł do włączenia, pakiety płatne): liczba nowych komentarzy z podziałem na opublikowane, oczekujące na moderację i oznaczone jako spam, porównywana ze zwykłym poziomem strony. Nadmierny przyrost, typowy dla zalewu spamu towarzyszącego atakom, otwiera zdarzenie w panelu.
 * **Konto Free od ręki** — aktywacja wprost z wtyczki, logowanie linkiem z e-maila, bez hasła.
 
 Własne usługi (RabbitMQ, kolejki, inne demony) dorzucisz filtrem `calmfox_watch_health_checks` — przykład w kodzie wtyczki.
 
 = Prywatność =
-Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek, stan automatycznych aktualizacji i spis rdzenia, wtyczek oraz motywów z wersjami). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Spis z wersjami służy do wykrywania znanych podatności. Jedzie tylko w dobowej sekcji bezpieczeństwa, a panel przyjmuje go wyłącznie z podpisanej odpowiedzi i nie pokazuje go na stronie statusu. Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Moduły ochrony są domyślnie WYŁĄCZONE i nic nie zbierają, dopóki ich nie włączysz. Włączony moduł zapisuje w bazie strony treść błędów JavaScript, plik, w którym padły, i spis skryptów na pilnowanych stronach; panel dostaje ich zestawienie oraz liczby dodań do koszyka, zamówień i wysłanych formularzy. Nie zbieramy wartości pól, treści formularzy, ciasteczek ani adresów z parametrami, a komunikat serwera poczty trafia do panelu bez adresów e-mail. Wyłączenie modułu zdejmuje skrypt ze strony i kasuje zebrane zgłoszenia. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
+Wtyczka wysyła do Calmfox wyłącznie: domenę strony, podany adres e-mail (przy aktywacji konta) oraz dane diagnostyczne opisane wyżej (statusy usług, wersje, liczby zaległych aktualizacji, historię aktualizacji, nazwy aktywnych wtyczek, stan automatycznych aktualizacji i spis rdzenia, wtyczek oraz motywów z wersjami). Nazwy aktywnych wtyczek są potrzebne po to, żeby panel mógł napisać, która wtyczka została wyłączona, zamiast ogólnego „coś się zmieniło". Spis z wersjami służy do wykrywania znanych podatności. Jedzie tylko w dobowej sekcji bezpieczeństwa, a panel przyjmuje go wyłącznie z podpisanej odpowiedzi i nie pokazuje go na stronie statusu. Loginów administratorów nie wysyłamy: panel dostaje ich liczbę i jednokierunkowy odcisk zbioru kont, po którym widać zmianę składu, ale nie da się odczytać, kto to jest. Moduły ochrony są domyślnie WYŁĄCZONE i nic nie zbierają, dopóki ich nie włączysz. Włączony moduł zapisuje w bazie strony treść błędów JavaScript, plik, w którym padły, i spis skryptów na pilnowanych stronach; panel dostaje ich zestawienie oraz liczby dodań do koszyka, zamówień, wysłanych formularzy i nowych komentarzy (bez ich treści i autorów). Nie zbieramy wartości pól, treści formularzy, ciasteczek ani adresów z parametrami, a komunikat serwera poczty trafia do panelu bez adresów e-mail. Wyłączenie modułu zdejmuje skrypt ze strony i kasuje zebrane zgłoszenia. Żadnych treści, użytkowników ani haseł. Sekretny endpoint wymaga klucza; bez niego odpowiada 403.
 
 = Multisite =
 Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobno (własny sekret, własny adres, własna strona w panelu), a liczba kont z pełnymi uprawnieniami obejmuje też super-adminów sieci, bo mają dostęp do wszystkich podstron. Historia aktualizacji jest wspólna dla sieci, tak jak wspólne są wtyczki i motywy. Zalecamy aktywację sieciową: przy aktywacji tylko na wybranej podstronie historia zapisze wyłącznie te aktualizacje, które akurat poszły w jej kontekście. Rozmiar instalacji na multisite dotyczy całej sieci i tak jest opisany.
@@ -39,6 +40,11 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.13.0 =
+* Moduł „Komentarze”: liczniki nowych komentarzy z podziałem na opublikowane, oczekujące na moderację i oznaczone jako spam. Przyrost co najmniej pięciokrotnie powyżej zwykłego poziomu z ostatniego tygodnia (od 30 komentarzy na dobę) albo ponad 200 komentarzy na dobę bez historii porównawczej otwiera zdarzenie w panelu. Opis zdarzenia podaje podział na spam, moderację i komentarze opublikowane.
+* Moduł jest dostępny tam, gdzie nowe wpisy przyjmują komentarze albo gdzie są już jakiekolwiek komentarze. Nie wstawia skryptu na front: liczy serwer w chwili zapisu. Notatki redakcji i zamówień WooCommerce nie są liczone.
+* Karta modułów nazywa się teraz „Moduły ochrony”.
 
 = 1.12.0 =
 * Sekcja bezpieczeństwa wysyła spis rdzenia, wtyczek i motywów z wersjami, także wyłączonych. Panel porównuje go z bazą znanych podatności i mówi, do której wersji zaktualizować. Spis jedzie wyłącznie do panelu, tylko z podpisanej odpowiedzi.
