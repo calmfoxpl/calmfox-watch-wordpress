@@ -106,6 +106,36 @@ final class CommentsTest extends TestCase {
 		self::assertSame('warn', $check['status']);
 	}
 
+	public function test_unused_comments_get_a_recommendation_to_turn_them_off(): void {
+		Calmfox_Watch_Settings::update(array('modules' => array('comments' => true)));
+		$this->history(0);
+
+		$check = Calmfox_Watch_Modules::checks()[0];
+		self::assertSame('ok', $check['status']);
+		self::assertStringContainsString('Od 7 dni nie dodano żadnego komentarza.', $check['detail']);
+		self::assertStringContainsString('zaleca się ich wyłączenie w WordPressie', $check['fix']);
+		self::assertLessThanOrEqual(200, mb_strlen($check['fix']), 'hub ucina fix do 200 znaków');
+		self::assertLessThanOrEqual(300, mb_strlen($check['detail']), 'hub ucina detail do 300 znaków');
+	}
+
+	public function test_spam_only_still_counts_as_unused(): void {
+		$this->history(0);
+		$this->today(array('comment' => 4, 'comment_spam' => 4));
+
+		self::assertStringContainsString('poza spamem (4)', Calmfox_Watch_Activity::comments_unused()['detail']);
+	}
+
+	public function test_comments_in_use_or_short_history_give_no_recommendation(): void {
+		$this->history(0);
+		$this->today(array('comment' => 1, 'comment_pending' => 1));
+		self::assertNull(Calmfox_Watch_Activity::comments_unused(), 'komentarz w moderacji to ktoś, kto komentuje');
+
+		Calmfox_Watch_Test_State::reset();
+		Calmfox_Watch_Settings::update(array('connected' => true, 'secret' => str_repeat('d', 32), 'plan' => 'start'));
+		$this->today(array());
+		self::assertNull(Calmfox_Watch_Activity::comments_unused(), 'godzina historii to jeszcze nie wzorzec');
+	}
+
 	public function test_module_unavailable_where_comments_are_off(): void {
 		update_option('default_comment_status', 'closed');
 		Calmfox_Watch_Settings::update(array('modules' => array('comments' => true)));

@@ -333,13 +333,47 @@ final class Calmfox_Watch_Activity {
 		return array(array('detail' => $detail, 'fix' => $fix));
 	}
 
-	/** Zdanie o zwykłym ruchu do opisu modułu komentarzy. */
+	/** Zdanie o zwykłym ruchu do opisu modułu komentarzy; przy nieużywanych komentarzach z tym faktem. */
 	public static function comment_summary(): string {
 		$day = (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS);
 
 		/* translators: 1: komentarze, 2: spam */
-		return sprintf(__('Ostatnia doba: %1$d komentarzy, w tym %2$d oznaczonych jako spam.', 'calmfox-watch'),
+		$summary = sprintf(__('Ostatnia doba: %1$d komentarzy, w tym %2$d oznaczonych jako spam.', 'calmfox-watch'),
 			self::sum('comment', $day), self::sum('comment_spam', $day));
+		$unused = self::comments_unused();
+
+		return null === $unused ? $summary : $summary.' '.$unused['detail'];
+	}
+
+	/**
+	 * Komentarze nieużywane: od początku historii (najwyżej tydzień) nikt nie dodał
+	 * komentarza, który trafił na stronę albo do moderacji. Napływa najwyżej spam.
+	 * Otwarte komentarze bez czytelników są wtedy wyłącznie kanałem spamu, więc
+	 * zalecenie mówi o wyłączeniu ich w WordPressie. Przy krótkiej historii
+	 * zalecenia nie ma: trzy dni ciszy to jeszcze nie wzorzec.
+	 *
+	 * @return array{detail: string, fix: string}|null
+	 */
+	public static function comments_unused(): ?array {
+		if (!self::has_baseline()) {
+			return null;
+		}
+		$days  = max(self::BASELINE_DAYS, min(self::COMPARE_DAYS, (int) floor((self::now() - (int) self::state()['since']) / DAY_IN_SECONDS)));
+		$hours = $days * (int) (DAY_IN_SECONDS / HOUR_IN_SECONDS);
+		$total = self::sum('comment', $hours);
+		$spam  = self::sum('comment_spam', $hours);
+		if ($total > $spam) {
+			return null;
+		}
+
+		return array(
+			'detail' => 0 === $total
+				/* translators: %d: liczba dni */
+				? sprintf(__('Od %d dni nie dodano żadnego komentarza.', 'calmfox-watch'), $days)
+				/* translators: 1: liczba dni, 2: spam */
+				: sprintf(__('Od %1$d dni nie dodano żadnego komentarza poza spamem (%2$d).', 'calmfox-watch'), $days, $spam),
+			'fix'    => __('Jeśli strona nie korzysta z komentarzy, zaleca się ich wyłączenie w WordPressie (Ustawienia → Dyskusja, także pod istniejącymi wpisami). Zamyka to kanał spamu.', 'calmfox-watch'),
+		);
 	}
 
 	/**

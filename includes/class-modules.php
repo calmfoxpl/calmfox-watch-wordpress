@@ -155,7 +155,11 @@ final class Calmfox_Watch_Modules {
 			$reasons = self::reasons($module);
 			$check   = array('id' => $module, 'label' => self::label($module));
 			if (array() === $reasons) {
-				$checks[] = $check + array('status' => 'ok', 'detail' => self::summary($module));
+				$ok = $check + array('status' => 'ok', 'detail' => self::summary($module));
+				// Komentarze, których strona nie używa: stan jest w porządku, ale zalecenie
+				// jedzie w `fix`, który panel pokazuje także przy zielonym checku.
+				$unused = self::COMMENTS === $module ? Calmfox_Watch_Activity::comments_unused() : null;
+				$checks[] = null === $unused ? $ok : $ok + array('fix' => $unused['fix']);
 				continue;
 			}
 
