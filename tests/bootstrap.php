@@ -105,12 +105,16 @@ final class Calmfox_Watch_Test_State {
 	/** @var int */
 	public static $kses_calls = 0;
 
+	/** @var array<string, int> Zaplanowane zdarzenia crona: nazwa => czas. */
+	public static $scheduled = array();
+
 	public static function reset(): void {
 		self::$options           = array();
 		self::$transients        = array();
 		self::$user_locale       = 'pl_PL';
 		self::$textdomain_loaded = false;
 		self::$kses_calls        = 0;
+		self::$scheduled         = array();
 	}
 }
 
@@ -222,6 +226,24 @@ function wp_kses_post(string $html): string {
 	return (string) preg_replace('#<script\b.*?</script>#is', '', $html);
 }
 
+function wp_unslash($value) {
+	return is_string($value) ? stripslashes($value) : $value;
+}
+
+function esc_url(string $url): string {
+	return htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+}
+
+function wp_next_scheduled(string $hook) {
+	return isset(Calmfox_Watch_Test_State::$scheduled[$hook]) ? Calmfox_Watch_Test_State::$scheduled[$hook] : false;
+}
+
+function wp_schedule_single_event(int $timestamp, string $hook): bool {
+	Calmfox_Watch_Test_State::$scheduled[$hook] = $timestamp;
+
+	return true;
+}
+
 function delete_option(string $name): bool {
 	unset(Calmfox_Watch_Test_State::$options[$name]);
 
@@ -300,3 +322,4 @@ require_once __DIR__.'/../includes/class-agreements.php';
 require_once __DIR__.'/../includes/class-activity.php';
 require_once __DIR__.'/../includes/class-modules.php';
 require_once __DIR__.'/../includes/class-front.php';
+require_once __DIR__.'/../includes/class-decoys.php';

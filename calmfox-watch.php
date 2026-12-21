@@ -3,7 +3,7 @@
  * Plugin Name:       Calmfox Watch
  * Plugin URI:        https://watch.calmfox.net
  * Description:       Monitoring zdrowia WordPressa dla Calmfox Watch: sekretny endpoint stanu usług (baza, dysk, poczta, cron, cache), podstawowa higiena bezpieczeństwa i historia aktualizacji, strażnik koszyka i formularzy. Konto Free aktywujesz wprost z wtyczki.
- * Version:           1.13.1
+ * Version:           1.14.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Calmfox
@@ -15,7 +15,7 @@
 
 defined('ABSPATH') || exit;
 
-define('CALMFOX_WATCH_VERSION', '1.13.1');
+define('CALMFOX_WATCH_VERSION', '1.14.0');
 define('CALMFOX_WATCH_FILE', __FILE__);
 define('CALMFOX_WATCH_DIR', plugin_dir_path(__FILE__));
 
@@ -24,6 +24,7 @@ require_once CALMFOX_WATCH_DIR.'includes/class-checks.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-activity.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-modules.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-front.php';
+require_once CALMFOX_WATCH_DIR.'includes/class-decoys.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-security.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-history.php';
 require_once CALMFOX_WATCH_DIR.'includes/class-inventory.php';
@@ -64,6 +65,7 @@ if (Calmfox_Watch_Settings::get('disallow_file_edit') && !defined('DISALLOW_FILE
 Calmfox_Watch_History::boot();
 Calmfox_Watch_Activity::boot();
 Calmfox_Watch_Front::boot();
+Calmfox_Watch_Decoys::boot();
 Calmfox_Watch_Admin::boot();
 Calmfox_Watch_Updater::boot();
 
