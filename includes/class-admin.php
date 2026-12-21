@@ -259,15 +259,16 @@ final class Calmfox_Watch_Admin {
 		$before = Calmfox_Watch_Modules::enabled();
 		Calmfox_Watch_Settings::update(array('modules' => $modules));
 		delete_transient(Calmfox_Watch_Endpoint::HEALTH_CACHE);
+		$decoys = self::save_decoys(!empty($_POST['decoys']));
 
 		$after = Calmfox_Watch_Modules::enabled();
 		if (array() === $after) {
 			// Zgłoszenia z wyłączonych modułów nie mają już komu służyć, a trzymanie
 			// treści błędów „na wszelki wypadek" byłoby zbieraniem danych bez powodu.
 			Calmfox_Watch_Front::forget();
-			self::finish('success', array() === $before
+			self::finish('success', (array() === $before
 				? __('Żaden moduł ochrony nie jest włączony.', 'calmfox-watch')
-				: __('Moduły ochrony wyłączone. Skrypt zniknął ze strony, liczniki stanęły, a zebrane zgłoszenia zostały usunięte. Element zniknie z panelu przy najbliższym sprawdzeniu.', 'calmfox-watch'));
+				: __('Moduły ochrony wyłączone. Skrypt zniknął ze strony, liczniki stanęły, a zebrane zgłoszenia zostały usunięte. Element zniknie z panelu przy najbliższym sprawdzeniu.', 'calmfox-watch')).$decoys);
 		}
 
 		$labels = array();
@@ -277,7 +278,41 @@ final class Calmfox_Watch_Admin {
 		self::finish('success', sprintf(
 			/* translators: %s: lista modułów */
 			__('Ochrona włączona: %s. Panel doda te elementy przy najbliższym sprawdzeniu, a pierwsze zgłoszenia pojawią się, gdy odwiedzający otworzą te strony.', 'calmfox-watch'),
-			implode(', ', $labels)));
+			implode(', ', $labels)).$decoys);
+	}
+
+	/**
+	 * Przełącznik przynęt z karty modułów. Adres-wabik wybieramy raz, przy włączeniu,
+	 * i trzymamy: zmiana adresu przy każdym zapisie unieważniałaby wpis w robots.txt
+	 * i odnośniki w stronach leżących w pamięci podręcznej.
+	 *
+	 * @return string zdanie do komunikatu po zapisie (z odstępem na początku) albo pusty tekst
+	 */
+	private static function save_decoys(bool $wanted): string {
+		$was = Calmfox_Watch_Decoys::chosen();
+		if (!$wanted) {
+			Calmfox_Watch_Settings::update(array('decoys' => false, 'decoy_slug' => ''));
+			if ($was) {
+				// Dziennik trzyma adresy źródłowe; bez włączonych przynęt nie ma powodu ich trzymać.
+				Calmfox_Watch_Decoys::forget();
+
+				return ' '.__('Przynęty wyłączone: odnośnik i wpis w robots.txt zniknęły ze strony, a dziennik trafień został usunięty.', 'calmfox-watch');
+			}
+
+			return '';
+		}
+		if ($was) {
+			return '';
+		}
+		$slug = Calmfox_Watch_Decoys::choose_slug(static function (string $slug): bool {
+			return null !== get_page_by_path($slug, OBJECT, array_values(get_post_types(array('public' => true))));
+		});
+		if ('' === $slug) {
+			return ' '.__('Przynęt nie udało się włączyć: wszystkie adresy z listy są na tej stronie zajęte przez własne podstrony.', 'calmfox-watch');
+		}
+		Calmfox_Watch_Settings::update(array('decoys' => true, 'decoy_slug' => $slug));
+
+		return ' '.__('Przynęty włączone. Użycie przynęty otworzy zdarzenie w panelu, a każde trafienie pojawi się w dzienniku na tym ekranie.', 'calmfox-watch');
 	}
 
 	public static function handle_disconnect(): void {
@@ -966,6 +1001,33 @@ final class Calmfox_Watch_Admin {
 	}
 
 	/**
+	 * Dziennik przynęt. To jedyne miejsce z pełnym adresem źródłowym: do panelu jedzie
+	 * wyłącznie sieć, a adres jest potrzebny temu, kto ma go zablokować na zaporze strony.
+	 * Nagłówek klienta pochodzi od tego, kto użył przynęty, więc wychodzi wyłącznie przez esc_html.
+	 */
+	private static function render_decoy_log(): void {
+		if (!Calmfox_Watch_Decoys::enabled()) {
+			return;
+		}
+		$log = Calmfox_Watch_Decoys::log();
+		echo '<h3>'.esc_html__('Dziennik przynęt', 'calmfox-watch').'</h3>';
+		echo '<p class="cw-detail">';
+		/* translators: %s: adres-wabik */
+		echo esc_html(sprintf(__('Adres-wabik tej strony: %s. Wejście na adres zostaje w tym dzienniku, a wysłany formularz i wywołany adres API są zgłaszane do panelu.', 'calmfox-watch'), Calmfox_Watch_Decoys::page_url()));
+		echo '</p>';
+		if (array() === $log) {
+			echo '<p>'.esc_html__('Brak trafień.', 'calmfox-watch').'</p>';
+
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>'.esc_html__('Czas', 'calmfox-watch').'</th><th>'.esc_html__('Rodzaj', 'calmfox-watch').'</th><th>'.esc_html__('Adres źródłowy', 'calmfox-watch').'</th><th>'.esc_html__('Klient', 'calmfox-watch').'</th></tr></thead><tbody>';
+		foreach (array_slice($log, 0, 20) as $entry) {
+			echo '<tr><td>'.esc_html(wp_date('Y-m-d H:i', (int) $entry['at'])).'</td><td>'.esc_html(Calmfox_Watch_Decoys::kind_label((string) $entry['kind'])).'</td><td>'.esc_html('' !== (string) $entry['ip'] ? (string) $entry['ip'] : '?').'</td><td>'.esc_html((string) $entry['agent']).'</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
 	 * Moduły ochrony: co klient włączył, co widzą przeglądarki odwiedzających i jakie
 	 * skrypty doszły ostatnio na stronach sklepu. Stan samych sprawdzeń jest wyżej,
 	 * w „Stanie usług"; tu jest to, z czego ten stan wynika.
@@ -997,8 +1059,13 @@ final class Calmfox_Watch_Admin {
 				? Calmfox_Watch_Modules::description($module)
 				: Calmfox_Watch_Modules::why_unavailable($module)).'</span></p>';
 		}
+		echo '<p><label><input type="checkbox" name="decoys" value="1"';
+		checked(Calmfox_Watch_Decoys::chosen());
+		echo '> <strong>'.esc_html(Calmfox_Watch_Decoys::label()).'</strong></label>';
+		echo '<br><span class="cw-detail">'.esc_html(Calmfox_Watch_Decoys::description()).'</span></p>';
 		echo '<button type="submit" class="button button-primary">'.esc_html__('Zapisz moduły', 'calmfox-watch').'</button>';
 		echo '</form>';
+		self::render_decoy_log();
 
 		if (array() === Calmfox_Watch_Modules::enabled()) {
 			echo '</div>';

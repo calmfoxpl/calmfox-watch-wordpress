@@ -4,7 +4,7 @@ Tags: monitoring, uptime, health, security, updates
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.13.1
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,10 @@ Sieć multisite jest obsługiwana: każda podstrona łączy się z panelem osobn
 3. Aktywuj pakiet Free (nowe konto) albo wklej token instalacji z ekranu Integracje w panelu.
 
 == Changelog ==
+
+= 1.14.0 =
+* Przynęty (do włączenia w karcie „Moduły ochrony”, pakiety płatne): ukryty odnośnik w stopce, wpis w robots.txt, fałszywy formularz logowania i fałszywy adres API. Odwiedzający ich nie widzi. Wysłanie formularza albo wywołanie adresu API otwiera zdarzenie w panelu, samo wejście na adres zostaje w dzienniku na ekranie wtyczki.
+* Do panelu trafia sieć źródłowa (IPv4 /24, IPv6 /48), nie pełny adres. Pełny adres zostaje w dzienniku tej strony, najwyżej 50 wpisów z ostatnich 30 dni. Treść wpisana w fałszywy formularz nie jest zapisywana.
 
 = 1.13.1 =
 * Moduł „Komentarze” rozpoznaje komentarze nieużywane: gdy od co najmniej trzech dni (najwyżej tygodnia) nie dodano żadnego komentarza poza spamem, panel i ekran wtyczki zalecają wyłączenie komentarzy w WordPressie (Ustawienia → Dyskusja). Otwarte komentarze bez czytelników są wyłącznie kanałem spamu.

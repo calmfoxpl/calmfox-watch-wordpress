@@ -33,6 +33,9 @@ final class Calmfox_Watch_Settings {
 			'disallow_file_edit' => false,
 			// Moduły ochrony (koszyk, formularze) — domyślnie żaden, patrz Calmfox_Watch_Modules.
 			'modules'           => array(),
+			// Przynęty (Calmfox_Watch_Decoys): przełącznik klienta i adres-wabik wybrany przy włączeniu.
+			'decoys'            => false,
+			'decoy_slug'        => '',
 		);
 		$stored = get_option(self::OPTION, array());
 		$all    = array_merge($defaults, is_array($stored) ? $stored : array());
